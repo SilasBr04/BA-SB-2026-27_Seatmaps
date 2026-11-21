@@ -35,9 +35,42 @@ This is a thesis project, so the way it was built is documented, not only the re
   settings live under a key named after the stage.
 - New stage settings go into `configs/default.yaml`; mark unconfirmed values as proposed.
 
+## Code conventions (from the code reviews)
+
+- Stage settings: `Settings.from_config` with type checks; a missing section or a wrong type
+  raises `UserError` (a user mistake: message and exit code 1, no traceback).
+- A stage deletes its previous outputs and debug images first, so a failed re-run leaves
+  nothing stale behind.
+- Images only via `seatmap.images` (`cv2.imread`/`imwrite` fail on non-ASCII Windows paths).
+- Heavy GPU libraries are imported only in one adapter module (e.g. `detection/model.py`) and
+  replaced by fakes in the tests, so the tests run on the laptop.
+
 ## Commands
 
 - `make test` / `make lint` (ruff + strict mypy) / `make format`
+- Windows has no `make`; in the active `.venv`: `pytest`, `ruff check src tests`,
+  `ruff format --check src tests`, `mypy src tests` (format: `ruff check --fix src tests`,
+  `ruff format src tests`)
 - `python -m seatmap --help`
+
+## Machines
+
+- Laptop (Windows, no CUDA): coding, tests, light stages. No PyTorch, Ultralytics or VGGT;
+  do not run or install the GPU stages there.
+- GPU workstation: the GPU stages run in WSL2 (Ubuntu), in a separate clone in
+  `~/BA-SB-2026-27_Seatmaps`. Code moves between machines only via Git; videos are copied by
+  hand (README, "Working on the GPU workstation").
+
+## Git and data
+
+- The GitHub repository is **public**. Never commit videos, `data/`, `runs/` or model weights.
+- Check `git status` and pull before starting work; the branch may have moved on another
+  machine.
+- **The user commits and pushes.** Prepare the change and suggest a commit message; do not
+  commit yourself.
+- One branch per stage (`Stage-<n>`). Commit messages: `Seatmapsgenerator-<N> : <summary>`;
+  `<N>` is a running number the user increases after a bigger change is finished.
+- Commit hashes are filled into the timelines in `docs/development/` afterwards (`—` until
+  then), together with the next doc change.
 
 @docs/technical-setup.md
