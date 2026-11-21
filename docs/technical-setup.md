@@ -2,7 +2,7 @@
 
 **Project:** Semi-automated generation of 2D office seat maps from camera recordings using AI
 **Context:** Bachelor thesis, Silas Bräunlich, Provadis Hochschule (BBIM23)
-**Status:** 3 Nov 2026 · v0.3 (work in progress)
+**Status:** 21 Nov 2026 · v0.4 (work in progress)
 
 Status labels used in this document: **Decided** · **Proposed** (not yet confirmed) · **Open**
 
@@ -12,7 +12,7 @@ Status labels used in this document: **Decided** · **Proposed** (not yet confir
 
 The prototype takes an ordinary smartphone video of **a single office room** and produces a
 schematic seat map for the booking tool BeSeated: a **map file in the BeSeated map format**
-(JSON with one record per room and desk, see 5.5) plus an SVG preview.
+(JSON with one record per room and desk, see 5.6) plus an SVG preview.
 
 The map contains one room rectangle and one equally sized rectangle per bookable seat.
 What matters:
@@ -52,7 +52,7 @@ editor; steps 1–4 are skipped.
 | Topic | Decision | Status |
 |---|---|---|
 | Input | One video = one room | Decided |
-| Output | One map file per room in the BeSeated map format (section 5.5); SVG only as preview; no integration into a full floor map | Decided |
+| Output | One map file per room in the BeSeated map format (section 5.6); SVG only as preview; no integration into a full floor map | Decided |
 | Storage in BeSeated | The map file is imported into the backend in a separate step; the tool never writes to the BeSeated database | Decided |
 | User interface | Terminal (CLI) only, no custom UI | Decided |
 | Human in the loop | Existing BeSeated editor; no custom editor | Decided |
@@ -192,9 +192,41 @@ of keyframes is re-checked against the VRAM limit in the stage 3 spike.
 How stage 1 was developed and why: [`development/01-frames.md`](development/01-frames.md).
 Recording rules for the person filming: [`recording-guide.md`](recording-guide.md) (draft).
 
-Stages 2–7 will be detailed step by step.
+### 5.5 Stage 2 – Detection + Tracking (Proposed)
 
-### 5.5 BeSeated Map Format (target of stages 6 + 7)
+Every kept frame of stage 1 (not only the keyframes) is segmented with Ultralytics YOLO26-seg;
+detections are then tracked over the frames in time order.
+
+1. **Segment:** only the model classes listed in `detection.classes` are detected and mapped to
+   desk, chair or screen. Pretrained COCO start mapping: `dining table` → desk, `chair` →
+   chair, `tv` → screen. Listed names the model does not have are ignored, so the same
+   setting can also hold the class names of a fine-tuned model.
+2. **Track:** one tracker per target class (BoT-SORT, ByteTrack as alternative), so a chair
+   cannot take over a desk's track. Detection and tracking are separate steps instead of
+   `YOLO.track()`, because track mode drops every detection without a confirmed track (e.g. a
+   desk seen in only one frame). Here every detection is kept; `track_id` (e.g. `desk-3`) is
+   `null` where the tracker did not confirm a track. Track IDs are a hint for stage 4, which
+   merges objects across frames in 3D.
+3. **Masks** are stored as outer contour polygons in frame pixels (one object can have several
+   parts when partly occluded); boxes and confidences are stored as well.
+
+Output in `02_detections/`: `detections.json` (settings, summary, per kept frame: index,
+timestamp, keyframe flag, image size and its detections with class, model class, confidence,
+track ID, box, polygons) and `debug/` (detections drawn on every frame, keyframe contact sheet,
+track timeline).
+Configurable: model weights, input size, confidence threshold, tracker, device, class mapping.
+Official weights given by name are downloaded to `models/` (not committed).
+
+**Status:** implemented and unit-tested with a fake model; not yet run on a real video. Start
+values (`yolo26s-seg.pt`, input size 640, confidence 0.25, BoT-SORT) are Proposed. Model size,
+tracker, threshold and whether the pretrained classes suffice are decided after the spike on
+the GPU workstation.
+
+How stage 2 was developed and why: [`development/02-detection.md`](development/02-detection.md).
+
+Stages 3–7 will be detailed step by step.
+
+### 5.6 BeSeated Map Format (target of stages 6 + 7)
 
 The output format is defined by the BeSeated backend in
 [`beseated-map-format.md`](beseated-map-format.md) (file format, field rules, JSON Schema,
@@ -290,6 +322,7 @@ any productive use.
 | Access to the three test rooms | BeSeated / office | Required for the spike and the evaluation |
 | Update the privacy statement in the exposé (exclusion of persons instead of blurring) | supervisors | Consistency between exposé and implementation |
 | Stage 1 keyframe strategy (equal time windows, sharpest frame each); start values decided 3 Nov | self | Pending confirmation |
+| Stage 2: model size, tracker, confidence threshold, pretrained vs. fine-tuned classes | self (spike) | Start values are only Ultralytics defaults |
 
 ## 8. Next Steps
 

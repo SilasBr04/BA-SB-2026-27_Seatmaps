@@ -12,9 +12,15 @@ frames:
   min_keyframe_gap_s: 0.75  # adjacent keyframes at least this far apart (no near-duplicates)
 
 detection:
-  model: null             # YOLO26-seg weights (open)
-  tracker: null           # BoT-SORT or ByteTrack (open)
-  confidence_threshold: null  # tuned on pilot recordings only, never on evaluation rooms
+  model: yolo26s-seg.pt   # proposed; n / s / m chosen in the spike. Names of official weights are downloaded to models/
+  image_size: 640         # px, model input size, proposed (Ultralytics default)
+  confidence_threshold: 0.25  # proposed (Ultralytics default); tuned on pilot recordings only, never on evaluation rooms
+  tracker: botsort        # botsort or bytetrack, proposed; BoT-SORT compensates camera motion
+  device: null            # null = GPU if available, else CPU; e.g. "cpu", "0"
+  classes:                # model class name -> desk / chair / screen, proposed (pretrained COCO names)
+    dining table: desk
+    chair: chair
+    tv: screen
 
 reconstruction:
   method: vggt            # fallback: colmap

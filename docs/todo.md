@@ -38,13 +38,16 @@ done, Claude can implement that stage. Decisions go into `technical-setup.md` af
 - [x] Record 1–2 pilot videos of a room that is **not** an evaluation room; put them in
       `data/raw/pilot/`
 
-## 2. Detection + tracking — needs the pilot video
+## 2. Detection + tracking — implemented, needs the spike to choose model and settings
 
-- [ ] Run the spike: pretrained YOLO26-seg on pilot frames, look at the debug images
+- [x] Stage implemented (`python -m seatmap detection <run_dir>`), tested with a fake model
+- [ ] Run the spike on the GPU workstation: pretrained YOLO26-seg on pilot frames, look at
+      `02_detections/debug/` (overlays, keyframe sheet, track timeline)
 - [ ] Decide: are pretrained classes good enough (desk ≈ "dining table", "chair", "tv"),
       or is fine-tuning needed?
 - [ ] If fine-tuning: choose Label Studio or CVAT, annotate pilot frames (desk, chair, screen)
 - [ ] Choose model size (n / s / m) and tracker (BoT-SORT or ByteTrack) based on the spike
+- [ ] Decide whether laptops on desks count as screens (COCO class `laptop`, not mapped yet)
 
 ## 3. Camera motion + depth — needs the pilot video and the workstation
 

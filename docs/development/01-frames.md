@@ -34,6 +34,7 @@ for VGGT.
 | 3 Nov 2026 | VRAM figure corrected: workstation has 16 GB, not 12 GB; basis of decision 10 marked as wrong | — |
 | 3 Nov 2026 | Start values confirmed (decisions 1, 5, 7, 10, 11, 13 → Decided) | — |
 | 3 Nov 2026 | Recording guide reviewed → v0.2: no moving of furniture/screens, all walls and corners in view, no phone rotation, glass walls, stabilization; rules without observed basis marked *(unverified)*; H1 timing and screens on/off added as open points | — |
+| 21 Nov 2026 | Pilot run folders `test_2026-11-02_1144`, `test_2026-11-02_1153` and `test_2026-11-03_1653` deleted as no longer needed (never committed); their numbers and findings are kept below. Run 3 can be recreated from `data/raw/pilot/test.mp4` with the current code; runs 1 and 2 only by checking out their commits | — |
 
 ## Decisions
 

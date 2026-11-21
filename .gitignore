@@ -45,6 +45,7 @@ runs/*
 *.MOV
 
 # Model weights
+models/
 *.pt
 *.pth
 *.onnx

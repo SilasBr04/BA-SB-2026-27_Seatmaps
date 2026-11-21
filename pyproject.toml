@@ -58,6 +58,11 @@ strict = true
 warn_unreachable = true
 pretty = true
 
+[[tool.mypy.overrides]]
+# optional `gpu` extra, ships no type hints
+module = ["ultralytics", "ultralytics.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"

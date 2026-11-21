@@ -9,14 +9,10 @@ from typing import TYPE_CHECKING
 import cv2
 import numpy as np
 
-from seatmap.images import read_image, write_image
+from seatmap.images import contact_sheet, read_image, write_image
 
 if TYPE_CHECKING:
     from seatmap.frames.stage import Frame
-
-THUMB_WIDTH = 320
-SHEET_COLUMNS = 8
-LABEL_HEIGHT = 22
 
 PLOT_SIZE = (1400, 500)  # width, height in px
 MARGIN_LEFT, MARGIN_RIGHT, MARGIN_TOP, MARGIN_BOTTOM = 80, 20, 40, 50
@@ -33,7 +29,7 @@ FONT = cv2.FONT_HERSHEY_SIMPLEX
 
 def write_contact_sheet(keyframes: Sequence[Frame], frames_root: Path, path: Path) -> None:
     """Grid of keyframe thumbnails, each labelled with frame number and timestamp."""
-    thumbs = []
+    items = []
     for frame in keyframes:
         if frame.file is None:
             continue
@@ -41,23 +37,12 @@ def write_contact_sheet(keyframes: Sequence[Frame], frames_root: Path, path: Pat
         if image is None:
             print(f"Warning: keyframe image missing or unreadable, skipped: {frame.file}")
             continue
-        height = round(image.shape[0] * THUMB_WIDTH / image.shape[1])
-        thumb = cv2.resize(image, (THUMB_WIDTH, height), interpolation=cv2.INTER_AREA)
-        label = np.full((LABEL_HEIGHT, THUMB_WIDTH, 3), 255, dtype=np.uint8)
         text = f"#{frame.index}  {frame.timestamp_s:.1f}s  sharp {frame.sharpness:.0f}"
-        cv2.putText(label, text, (4, 16), FONT, 0.45, BLACK, 1, cv2.LINE_AA)
-        thumbs.append(np.vstack([label, thumb]))
-    if not thumbs:
+        items.append((image, text))
+    sheet = contact_sheet(items)
+    if sheet is None:
         path.unlink(missing_ok=True)  # do not leave a sheet from an earlier run behind
         return
-
-    cell_h = max(t.shape[0] for t in thumbs)
-    columns = min(SHEET_COLUMNS, len(thumbs))
-    rows = -(-len(thumbs) // columns)
-    sheet = np.full((rows * cell_h, columns * THUMB_WIDTH, 3), 255, dtype=np.uint8)
-    for i, thumb in enumerate(thumbs):
-        y, x = (i // columns) * cell_h, (i % columns) * THUMB_WIDTH
-        sheet[y : y + thumb.shape[0], x : x + THUMB_WIDTH] = thumb
     write_image(path, sheet, [cv2.IMWRITE_JPEG_QUALITY, 90])
 
 

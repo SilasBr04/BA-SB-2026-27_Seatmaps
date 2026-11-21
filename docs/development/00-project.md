@@ -15,6 +15,7 @@ where they were written down; "—" means the reason still has to be recorded.
 | 3 Nov 2026 | Code review of the stage 1 branch: "latest run" lookup and CLI exit codes fixed (see below) | — |
 | 3 Nov 2026 | Code review, remaining findings: `run` section of configs and run folder check (see below) | — |
 | 3 Nov 2026 | GPU workstation set up: WSL2 + Ubuntu, Python 3.11, PyTorch cu128, VGGT, pycolmap (see below) | — |
+| 21 Nov 2026 | Stage 2 implemented, not yet run on a real video ([`02-detection.md`](02-detection.md)); technical setup v0.4 | — |
 
 ## Scope and workflow
 
@@ -45,7 +46,8 @@ SVG but a list of `FloorDistribution` records (axis-aligned rectangles). So:
 | Reference maps for the evaluation are fetched from the BeSeated API in the same format | So the evaluation compares like with like | Proposed |
 | Scale of existing maps (desk = 40 × 20 units) | BeSeated draws text and icons at fixed sizes in map units | Proposed |
 
-Details and the consequences for stages 6 and 7: `technical-setup.md`, section 5.5.
+Details and the consequences for stages 6 and 7: `technical-setup.md`, section 5.6 (section 5.5
+until v0.3; renumbered when stage 2 got its own section).
 
 ## Privacy
 

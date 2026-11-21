@@ -1,7 +1,7 @@
 # BeSeated Map Format
 
 > Provided by the BeSeated backend (26 Oct 2026). The single reference for the output format of
-> stages 6 and 7; project decisions are in `technical-setup.md`, section 5.5.
+> stages 6 and 7; project decisions are in `technical-setup.md`, section 5.6.
 
 How to create a floor map (floors, rooms, desks) that matches the maps in BeSeated.
 Importing a map into BeSeated is a separate step and is not covered here.
@@ -293,6 +293,6 @@ For circles (`"Kreis"`), use the width × height bounding box.
 - Whether there is a maximum canvas size per floor.
 - How `"Kreis"` and the `ORIENTATION`/`ICON` types are rendered exactly.
 
-> Answered by the frontend (summary in `technical-setup.md`, section 5.5): units have no fixed
+> Answered by the frontend (summary in `technical-setup.md`, section 5.6): units have no fixed
 > meaning, but text and icon sizes are fixed in map units, so maps must match the existing scale;
 > there is no maximum canvas size (the `viewBox` fits all elements).
