@@ -22,7 +22,8 @@ dependencies = [
 [project.optional-dependencies]
 # GPU stages (detection, reconstruction). Install PyTorch with CUDA 12.8+ first
 # (https://download.pytorch.org/whl/cu128) and VGGT from its official repository.
-gpu = ["ultralytics"]
+# lap: needed by the Ultralytics trackers; otherwise Ultralytics installs it mid-run.
+gpu = ["ultralytics", "lap>=0.5.12"]
 colmap = ["pycolmap"]
 dev = ["pytest", "ruff", "mypy", "pre-commit", "types-PyYAML"]
 

@@ -136,12 +136,13 @@ class TrackerInput:
     conf: np.ndarray
     cls: np.ndarray
     xywh: np.ndarray
+    xyxy: np.ndarray  # BoT-SORT's motion compensation (GMC) masks the detections with it
 
     def __len__(self) -> int:
         return len(self.conf)
 
     def __getitem__(self, index: Any) -> TrackerInput:
-        return TrackerInput(self.conf[index], self.cls[index], self.xywh[index])
+        return TrackerInput(self.conf[index], self.cls[index], self.xywh[index], self.xyxy[index])
 
 
 class UltralyticsTracker:
@@ -159,7 +160,7 @@ class UltralyticsTracker:
         xywh = np.column_stack([(xyxy[:, :2] + xyxy[:, 2:]) / 2, xyxy[:, 2:] - xyxy[:, :2]])
         conf = np.array([d.confidence for d in detections], dtype=np.float32)
         tracks = self.tracker.update(
-            TrackerInput(conf, np.zeros(len(detections), dtype=np.float32), xywh), image
+            TrackerInput(conf, np.zeros(len(detections), dtype=np.float32), xywh, xyxy), image
         )
         ids: list[int | None] = [None] * len(detections)
         for row in tracks:  # [x1, y1, x2, y2, track_id, score, cls, detection index]

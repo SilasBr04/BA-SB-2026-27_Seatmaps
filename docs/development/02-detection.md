@@ -18,6 +18,7 @@ positions from frame to frame.
 |---|---|---|
 | 10 Nov 2026 | First draft of stage 2 on the laptop, on a branch state from before the 3 Nov commits; unit-tested with a fake model (laptop has no PyTorch/Ultralytics) | not committed |
 | 21 Nov 2026 | Draft moved onto the current `Stage-1` branch (after the code reviews and the workstation setup) and adapted to its conventions (see below); not yet run on a real video | — |
+| 23 Nov 2026 | First run on the GPU workstation (`test.mp4`, 62 kept frames, 17 keyframes): `yolo26s-seg.pt` downloaded; Ultralytics was missing `lap` (needed by its trackers) and installed it automatically during the run, asking for a restart. `lap>=0.5.12` added to the `gpu` extra. Result: 2 desk detections (0 tracks), 43 chair (4 tracks), 34 screen (2 tracks). Every frame warned `GMC failed, falling back to identity: 'TrackerInput' object has no attribute 'xyxy'`, i.e. BoT-SORT ran without camera-motion compensation; the tracker input now also carries `xyxy` | — |
 
 ## Decisions
 
