@@ -38,7 +38,8 @@ For the person filming one office room with a smartphone. One video = one room.
 - Walk **once along the walls of the room**, camera pointing roughly towards the middle of the
   room, slightly downwards so desks and the floor are in view.
 - **Every desk must be fully in view at least once**, ideally from two different directions.
-  Desks hidden behind others: walk into the aisle between them.
+  Desks hidden behind others: walk into the aisle between them. In the pilot video the desks
+  were barely ever fully in view, and the detector found almost none of them (stage 2, 23 Nov).
 - **Every wall and corner of the room must be in view at least once**, so the room shape can
   be derived.
 - Hold the phone at chest height. **Do not rotate the phone** (keep portrait or landscape for
@@ -68,5 +69,9 @@ For the person filming one office room with a smartphone. One video = one room.
   whether screens are detected better on or off is checked in the stage 2 spike.
 - **Exact walking path** for large rooms with several desk blocks: is walking into the aisles
   only where desks are hidden enough, or should the path always go through every aisle?
+- **Cluttered desks:** in the pilot video the desks were covered with many items, which may
+  be one reason they were hardly detected. Clearing desks conflicts with "do not move
+  anything" and with recording rooms as they are used; decide after a test with a video that
+  shows the desks in full.
 - Check the rules marked *(unverified)* and the duration and speed rules with a pilot video of
   a real office room.
