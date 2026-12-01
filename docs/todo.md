@@ -69,6 +69,8 @@ done, Claude can implement that stage. Decisions go into `technical-setup.md` af
 ## 6. Layout normalization — needs a few decisions
 
 - [ ] Confirm the scale: one desk = 40 × 20 units (≈ 25 units per metre)
+- [ ] **Open:** resolve the scale conflict: section 5.6 asks for "the scale of existing maps",
+      but existing maps do not share one scale or aspect ratio
 - [ ] Define the seat numbering order for `T<n>` (e.g. row by row from the top left)
 - [ ] Confirm: room is always drawn as one rectangle (no L-shapes)
 
@@ -76,21 +78,29 @@ done, Claude can implement that stage. Decisions go into `technical-setup.md` af
 
 - [ ] Provide `floor` values for the config (placeholders are fine for now:
       `locationId`, floor `name`, `number`, `main`, `type`)
+- [ ] Design the correction file: confirm or change the proposal in section 5.7 (part of
+      stage 7, `corrections.yaml` in the run folder, seat numbers from the preview, operations,
+      layout fingerprint)
+- [ ] Implement the correction file in stage 7 (apply, validate again, keep the generated map,
+      template, coordinate grid in the SVG preview)
 
 ## Evaluation — needs BeSeated
 
 - [ ] Get access to the three test rooms
-- [ ] Draw the manual baseline maps in the BeSeated editor and fetch them via
-      `GET /BeSeated/api/locations/{locationId}/floors/{floorId}/floor-distributions`
-      into `data/reference/`
+- [ ] Have a developer create the manual baseline maps as map records (SQL/JSON), as today, and
+      put them into `data/reference/` (their JSON directly, or fetched via
+      `GET /BeSeated/api/locations/{locationId}/floors/{floorId}/floor-distributions`)
+- [x] Decide who the baseline test persons are: developers, for both paths (30 Nov)
+- [ ] Decide how correction time is measured (writing the correction file and re-exports;
+      stopwatch or screen recording)
 - [ ] Define when a generated seat "matches" a reference seat (distance tolerance)
 
 ## BeSeated / thesis
 
-- [ ] Clarify who builds the import of the map file into the backend, and when
-      (needed for the user study, H1/H3)
-- [ ] Clarify how editing time and corrections are measured (logs, stopwatch, screen recording)
+- [ ] Clarify who builds the import of the map file into the backend, and when (needed for
+      H1: the time ends when the map is in production)
 - [ ] Define when the recording time starts and stops for H1 (with or without preparation,
       re-recordings counted?) and add it to the recording guide
 - [ ] Update the exposé: output is a BeSeated map file (JSON), not an SVG; privacy by
-      excluding persons instead of blurring
+      excluding persons instead of blurring; corrections via correction file instead of the
+      BeSeated editor (which does not exist), baseline created by a developer as map records

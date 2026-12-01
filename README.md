@@ -6,7 +6,8 @@ Semi-automated generation of 2D office seat maps from camera recordings using AI
 
 This project is part of a bachelor thesis. A smartphone video of **one office room** is turned
 into a schematic seat map for the booking tool BeSeated (a JSON file with BeSeated entity
-records plus an SVG preview), where it is corrected in the existing editor. Full technical description: [`docs/technical-setup.md`](docs/technical-setup.md).
+records plus an SVG preview). The user corrects the map with a correction file and exports it
+again before it is imported into BeSeated. Full technical description: [`docs/technical-setup.md`](docs/technical-setup.md).
 
 Pipeline (one module and one CLI command per stage, each re-runnable on its own):
 

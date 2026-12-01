@@ -2,7 +2,7 @@
 
 **Project:** Semi-automated generation of 2D office seat maps from camera recordings using AI
 **Context:** Bachelor thesis, Silas Bräunlich, Provadis Hochschule (BBIM23)
-**Status:** 21 Nov 2026 · v0.4 (work in progress)
+**Status:** 30 Nov 2026 · v0.5 (work in progress)
 
 Status labels used in this document: **Decided** · **Proposed** (not yet confirmed) · **Open**
 
@@ -29,8 +29,9 @@ desk bench into several seats.
 ## 2. User Workflow
 
 ```
-[1] Record  →  [2] Run tool in terminal  →  [3] Automatic processing
-      →  [4] JSON file  →  [5] Import + correct in BeSeated editor  →  [6] Use
+[1] Record  →  [2] Run tool in terminal  →  [3] Automatic processing  →  [4] JSON file + SVG preview
+      →  [5] Check preview, write correction file, re-export  (repeat until correct)
+      →  [6] Import into BeSeated  →  [7] Use
 ```
 
 1. **Record:** A person films one office room with a smartphone, following a short recording
@@ -40,12 +41,27 @@ desk bench into several seats.
    (e.g. `4.02`).
 3. **Process:** The pipeline runs without user interaction (see section 5).
 4. **Result:** One JSON file with the room's BeSeated entities, plus an SVG preview.
-5. **Correct:** The JSON is imported into the BeSeated backend (separate step); missing, wrong or misplaced seats are fixed in
-   the existing BeSeated editor (human in the loop).
-6. **Use:** The map is released and seats become bookable.
+5. **Correct (human in the loop):** The user checks the SVG preview. Missing, wrong or misplaced
+   seats and a wrong room size are fixed in a **correction file** (section 5.7). The tool reads
+   the file and exports the map again (`seatmap export`). This is repeated until the preview is
+   correct. There is no custom UI; the CLI is the only interface.
+6. **Import:** The corrected JSON is imported into the BeSeated backend (separate step, outside
+   the tool).
+7. **Use:** The map is released and seats become bookable.
 
-**Manual baseline (for evaluation):** The test person draws the room directly in the BeSeated
-editor; steps 1–4 are skipped.
+BeSeated has **no map editor**: there is no UI for creating or editing maps. One is planned, but
+it is not available for this project. Today a developer creates every map by hand: they write the
+floor, rooms and desks directly into the BeSeated database, test the result in a local
+development environment, and push it to production as an SQL script. The map is built by trial
+and error: rooms and desks are created one by one, and only at the end can the developer judge
+the map as a whole.
+
+**Manual baseline (for evaluation, H1):** A developer creates the room by hand as map records
+(SQL/JSON in the BeSeated map format), as is done today; steps 1–5 are skipped. The
+semi-automated path is recording + tool + correction file + import. For both paths the time
+ends when the map is pushed to production. Both paths are carried out by developers, so like is
+compared with like; once BeSeated has an editor, non-technical persons could do this as well
+(future work).
 
 ## 3. Key Decisions
 
@@ -55,12 +71,15 @@ editor; steps 1–4 are skipped.
 | Output | One map file per room in the BeSeated map format (section 5.6); SVG only as preview; no integration into a full floor map | Decided |
 | Storage in BeSeated | The map file is imported into the backend in a separate step; the tool never writes to the BeSeated database | Decided |
 | User interface | Terminal (CLI) only, no custom UI | Decided |
-| Human in the loop | Existing BeSeated editor; no custom editor | Decided |
+| Human in the loop | The user corrects the generated map with a correction file (add, remove, move seats; change the room size); the tool reads it and exports the map again. No custom UI or editor | Decided |
+| BeSeated map editor | BeSeated has no UI for creating or editing maps; today a developer writes maps into the database by hand and moves them to production as an SQL script. The planned BeSeated editor is out of scope (future work) | Decided |
+| Manual baseline (H1) | A developer creates the room by hand as map records (SQL/JSON in the BeSeated map format), as today | Decided |
 | Flagging uncertain results to the user | Out of scope | Decided |
 | Privacy | No anonymization stage; persons are excluded by the recording guide | Decided |
 | Uncertain detections | Confidence threshold; confidence values are kept in intermediate data for analysis. Threshold is tuned on pilot recordings, never on the evaluation rooms | Decided |
 | Camera motion | Primary: VGGT (camera poses + depth as an aid for the 2D top view). Fallback: COLMAP | Decided |
-| Time measurement (H1) | Recording time counts towards editing time of the semi-automated path; compute time is logged and reported separately | Decided |
+| Time measurement (H1) | The semi-automated path is recording + tool + correction file + import; recording time counts towards it; compute time is logged and reported separately. For both paths the time ends when the map is pushed to production | Decided |
+| Test persons (H1) | Developers carry out both paths (like with like); non-technical persons only once BeSeated has an editor (future work) | Decided |
 | Language | Python | Decided |
 | Compute | Everything runs locally, no cloud services | Decided |
 | Getting started | Technical spike with one test video | Decided |
@@ -126,9 +145,10 @@ pycolmap 4.2.1; details in [`development/00-project.md`](development/00-project.
 | 4 | Top view | Outputs of 2 + 3 | Each furniture item exactly once as a 2D footprint; floor points of the room | Open3D, NumPy, shapely, scikit-learn |
 | 5 | Seat derivation | Top-view objects | Seats with position and orientation; context indicators switchable (H3) | NumPy, shapely |
 | 6 | Layout normalization | Seats + floor points | Room rectangle; equally sized seat rectangles on a grid with block, row, column | NumPy, scikit-learn |
-| 7 | Export | Normalized layout | JSON with BeSeated entity records; SVG preview | Pydantic, svgwrite |
+| 7 | Export | Normalized layout (+ correction file, if present) | JSON with BeSeated entity records; SVG preview | Pydantic, svgwrite |
 
-Stages 2 and 3 are independent of each other.
+Stages 2 and 3 are independent of each other. The user's corrections are applied in stage 7
+(section 5.7, Proposed).
 
 **Outside the pipeline:** an evaluation command that compares the stage 6 output with a reference
 map (seat count error, precision, recall, F1, preserved spatial relations).
@@ -138,13 +158,14 @@ map (seat count error, precision, recall, F1, preserved spatial relations).
 ```
 runs/4.02_2026-11-20_1430/
   config.yaml
+  corrections.yaml             (written by the user, section 5.7; Proposed)
   01_frames/
   02_detections/
   03_reconstruction/
   04_topview/
   05_seats/
   06_layout/
-  07_export/room_4.02.json
+  07_export/room_4.02.json     (map to import, corrections applied)
   07_export/room_4.02.svg      (preview)
 ```
 
@@ -245,7 +266,9 @@ outside the tool.
 `07_export/room_<room name>.json`: a `floor` object plus `distributions` with one `ROOM` and one
 `TABLE` per bookable seat. The fields that carry the result are `name`, `shape`, `type`, `x`,
 `y`, `width`, `height`; all other required fields get the convention values below so the file is
-schema-valid, and are adjusted later in the app if needed.
+schema-valid. They must exist: some have default values (table below), some are `null`. They are
+adjusted later via the BeSeated endpoints, or set directly in the JSON when they are known. The
+correction file does not change them (section 5.7, Proposed).
 
 | Field | `ROOM` | `TABLE` |
 |---|---|---|
@@ -270,21 +293,89 @@ floor name and uses it as the prefix instead of the room name.
   sizes in map units, so the map must use the scale of existing maps: one desk = 40 × 20 units
   (roughly 25 units per metre for a 1.6 m desk), rooms about 115–121 wide. Values are rounded
   to integers.
+  **Open:** this conflicts with the fact that existing maps do not share one scale or aspect
+  ratio (they are built by hand, by trial and error, see section 2). "The scale of existing
+  maps" is therefore not well defined; which scale the tool uses still has to be decided.
 - **Stage 6 – geometry rules:** every `TABLE` lies completely inside the `ROOM`, desks do not
   overlap (touching edges are allowed), and a strip of about 15 units at the top of the room is
   kept free for the room name.
 - **Name length:** element names ≤ 30 characters, so the room name may be at most 26 characters
   (`-T` plus two digits); the CLI rejects longer names.
 - **Stage 7 – validation:** the file is checked against the JSON Schema and the geometric
-  conventions (format document, sections 6–8) before it is written.
-- **Evaluation:** reference maps of the manual baseline are fetched in the same format via
-  `GET /BeSeated/api/locations/{locationId}/floors/{floorId}/floor-distributions`, so the
-  evaluation compares like with like.
+  conventions (format document, sections 6–8) before it is written; after corrections it is
+  checked again (section 5.7).
+- **Evaluation:** reference maps of the manual baseline are in the same format, so the
+  evaluation compares like with like. The developer creates them as map records (SQL/JSON); how
+  they get into `data/reference/` (the developer's JSON directly, or fetched via
+  `GET /BeSeated/api/locations/{locationId}/floors/{floorId}/floor-distributions` from the
+  environment they were tested in) is Open.
 
 **SVG preview (stage 7, debugging and thesis figures only):** drawn from the same records the
 way BeSeated draws them: the `viewBox` is the bounding box of all elements, one `<rect>` per
 element painted in ascending `z` (room below desks), the room name as text at (5, 12) inside
 the room, and the tool's own seat numbers on the desks.
+
+### 5.7 Correction File (Proposed)
+
+The human-in-the-loop step (section 2, step 5) is **Decided**: the user corrects the generated
+map with a correction file, the tool exports the map again. Everything below (placement, file
+format, CLI) is **Proposed**.
+
+**Placement: part of stage 7, no new stage, no new command.** Stage 7 reads the optional
+correction file, applies it to the generated records and validates the result. Reasons:
+
+- A re-export is then just `seatmap export` (or `seatmap resume --from export`); the CLI does not
+  grow.
+- Validation and SVG drawing exist only once; the generated and the corrected map pass the same
+  checks.
+- A new stage 8 would run as part of `seatmap run`, although the pipeline runs without user
+  interaction and the correction file does not exist yet at that point.
+- A separate command writing its own folder would go stale silently: re-running stage 7 would
+  not update it.
+
+**Location:** `<run folder>/corrections.yaml`, at the top level of the run folder, not in a stage
+folder. Stages delete their previous outputs before they run, so a correction file inside
+`06_layout/` or `07_export/` would be lost on a re-run. No stage writes to the top level, so a
+re-export never overwrites the corrections. Stage 7 writes a template
+(`07_export/corrections.template.yaml`) with the current seats and the layout fingerprint; the
+user copies it to the run folder and edits it.
+
+**Format:** YAML (comments allowed, hand-editable, PyYAML is already used for configs).
+
+```yaml
+layout: 3f9c2a1b                  # fingerprint of the 06_layout output, copied from the template
+room: {width: 130, height: 95}    # optional; the room stays at x = 0, y = 0
+remove: [4, 11]
+move:
+  - {seat: 2, x: 60, y: 30}       # new top-left corner, map units
+orient:
+  - {seat: 7, orientation: vertical}              # 20 × 40; top-left corner stays
+add:
+  - {seat: 13, x: 80, y: 70, orientation: horizontal}  # 40 × 20
+```
+
+- **Seat reference:** the seat number `n` as drawn in the SVG preview (the `T<n>` of the desk
+  name). Numbers are not renumbered after corrections: removed numbers leave a gap, added seats
+  carry the number given in the file (it must not be a generated seat's number). So the
+  corrected preview shows the same numbers the file refers to, and the loop can be repeated.
+- **Coordinates:** map units, top-left corner, as in the map format (section 5.6). The SVG
+  preview gets a coordinate grid so positions can be read off.
+- **Operations:** `room` (change width/height), `remove`, `move` (absolute `x`, `y`), `orient`
+  (`horizontal` = 40 × 20, `vertical` = 20 × 40) and `add`. Applied in this order. An unknown
+  seat number, a seat that is both removed and moved, or a duplicate number is a user error.
+- **Stale references:** seat numbers are only valid for the layout they were read from. The
+  file stores the fingerprint of the `06_layout` output; if stage 6 is re-run and the layout
+  changes, stage 7 stops with a user error instead of applying the corrections to the wrong
+  seats.
+- **Validation:** the corrected map is checked again against the JSON Schema and the geometric
+  conventions (section 5.6). If it fails, the error names the seats concerned and no
+  `room_<name>.json` is written.
+
+**Output:** `07_export/room_<name>.json` and `.svg` are the map to import (with corrections, or
+the generated map if there is no correction file). The uncorrected map is kept as
+`07_export/room_<name>.generated.json` and `.svg`, so the generated result can still be evaluated
+and compared with the corrected one. Together with the correction file it also records which
+corrections were needed.
 
 ## 6. Tech Stack
 
@@ -316,9 +407,10 @@ any productive use.
 
 | Item | Clarify with | Why it matters |
 |---|---|---|
-| Import of the map file into the BeSeated backend (who builds it, when) | BeSeated | Without it the map cannot be corrected in the editor, so H1/H3 cannot be measured |
+| Import of the map file into the BeSeated backend (who builds it, when) | BeSeated | Without it a generated map cannot be used in BeSeated, and H1 cannot be measured (the time ends when the map is in production) |
+| Map scale: existing maps do not share one scale or aspect ratio (section 5.6) | self / BeSeated | Stage 6 needs one fixed scale |
 | `floor` values for the test rooms (`locationId`, floor name and number) | BeSeated | Needed for a schema-valid file; placeholders until then |
-| Measuring editing time and corrections in the BeSeated editor (logs available? otherwise stopwatch / screen recording) | BeSeated | Measurement data for H1 and H3 |
+| Measuring correction time (writing the correction file, re-exports) and the baseline time (developer writing map records); stopwatch or screen recording | self | Measurement data for H1 and H3 |
 | Access to the three test rooms | BeSeated / office | Required for the spike and the evaluation |
 | Update the privacy statement in the exposé (exclusion of persons instead of blurring) | supervisors | Consistency between exposé and implementation |
 | Stage 1 keyframe strategy (equal time windows, sharpest frame each); start values decided 3 Nov | self | Pending confirmation |

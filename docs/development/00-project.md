@@ -16,6 +16,7 @@ where they were written down; "—" means the reason still has to be recorded.
 | 3 Nov 2026 | Code review, remaining findings: `run` section of configs and run folder check (see below) | — |
 | 3 Nov 2026 | GPU workstation set up: WSL2 + Ubuntu, Python 3.11, PyTorch cu128, VGGT, pycolmap (see below) | — |
 | 21 Nov 2026 | Stage 2 implemented, not yet run on a real video ([`02-detection.md`](02-detection.md)); technical setup v0.4 | — |
+| 30 Nov 2026 | Human in the loop changed: correction file instead of the BeSeated editor, which does not exist; manual baseline written as map records by a developer; technical setup v0.5 (see below) | — |
 
 ## Scope and workflow
 
@@ -23,11 +24,11 @@ where they were written down; "—" means the reason still has to be recorded.
 |---|---|---|
 | One video = one office room | — | Decided |
 | Terminal (CLI) only, no custom UI | — | Decided |
-| Corrections in the existing BeSeated editor (human in the loop), no custom editor | — | Decided |
+| Corrections in the existing BeSeated editor (human in the loop), no custom editor | — | Replaced 30 Nov: the editor does not exist (see below) |
 | Flagging uncertain results to the user is out of scope | — | Decided |
 | Metric accuracy out of scope; what counts is seat count, relative arrangement, plausible room shape | — | Decided |
 | Desks are the target objects; chairs and screens are detected only as context indicators (e.g. to split a desk bench into seats) | — | Decided |
-| Recording time counts towards the editing time of the semi-automated path; compute time is reported separately (H1) | — | Decided |
+| Recording time counts towards the editing time of the semi-automated path; compute time is reported separately (H1). Since 30 Nov the path is recording + tool + correction file | — | Decided |
 | Start with a technical spike on one test video | — | Decided |
 
 ## Output format: from SVG to the BeSeated map format
@@ -48,6 +49,46 @@ SVG but a list of `FloorDistribution` records (axis-aligned rectangles). So:
 
 Details and the consequences for stages 6 and 7: `technical-setup.md`, section 5.6 (section 5.5
 until v0.3; renumbered when stage 2 got its own section).
+
+The reason "the editor works on" this format assumed a BeSeated map editor; that assumption was
+wrong (see the next section). The format decision itself is unchanged.
+
+## Human in the loop: correction file instead of the BeSeated editor (30 Nov)
+
+**Up to v0.4:** generated maps were to be imported into BeSeated and corrected in "the existing
+BeSeated editor"; for the manual baseline the test person would draw the room directly in that
+editor.
+
+**Finding:** that editor does not exist. BeSeated has no UI for creating or editing maps; one is
+planned, but it is not available for this project. Today a developer creates every map by hand:
+
+- they write the floor, rooms and desks directly into the BeSeated database;
+- they test the result in a local development environment, then push it to production as an
+  SQL script;
+- the floor plan comes together by trial and error: rooms and desks are created one by one, and
+  only at the end can the developer judge the map as a whole;
+- scale is a particular problem: existing maps do not share one scale or aspect ratio.
+
+| Decision | Why | Status |
+|---|---|---|
+| The user corrects the generated map with a correction file (add, remove, move seats; maybe change the room size); the tool reads it and exports the map again. CLI only, no custom UI | The BeSeated editor the workflow relied on does not exist; a custom UI or editor was already ruled out | Decided |
+| Manual baseline (H1): a developer creates the room by hand as map records (SQL/JSON in the BeSeated map format) | That is how maps are created today | Decided |
+| Semi-automated path for H1 = recording + tool + correction file + import; recording time still counts, compute time is still reported separately | Follows from the new correction step; the time rule itself is unchanged | Decided |
+| For both paths the H1 time ends when the map is pushed to production | — | Decided |
+| Developers carry out both paths; non-technical persons only once BeSeated has an editor (future work) | Like is compared with like: the baseline needs people who can write map records by hand | Decided |
+| Fields without a result (`owner`, `reservable`, …) get default values or `null`; they are adjusted later via the BeSeated endpoints or set directly in the JSON when known | They are required by the format but not produced by the tool; there is no editor to set them | Decided |
+| The planned BeSeated editor is out of scope; it can be mentioned as future work | It is not available for this project | Decided |
+| Corrections are applied in stage 7, not in a new stage or a separate command | Re-export is just `seatmap export`; validation and SVG drawing exist only once; a stage 8 would run inside `seatmap run` without a correction file; a separate command's output would go stale when stage 7 is re-run | Proposed |
+| Correction file `corrections.yaml` at the top level of the run folder | Stages delete their previous outputs before running, so a file in a stage folder would be lost on a re-run; no stage writes to the top level | Proposed |
+| Seats referenced by the number shown in the SVG preview; no renumbering after corrections | The user reads the numbers off the preview; stable numbers let the correction loop be repeated | Proposed |
+| Correction file stores a fingerprint of the stage 6 layout; a mismatch is a user error | Seat numbers only mean something for the layout they were read from; after a stage 6 re-run, corrections could silently hit the wrong seats | Proposed |
+| The uncorrected map is kept next to the corrected one (`room_<name>.generated.json`) | The generated result is still evaluated; the difference shows which corrections were needed | Proposed |
+
+Format and details: `technical-setup.md`, section 5.7.
+
+**Open, found while updating the docs:** section 5.6 asks stage 6 to use "the scale of existing
+maps" (one desk = 40 × 20 units), but existing maps do not share one scale. Not resolved yet
+(`todo.md`, stage 6).
 
 ## Privacy
 
