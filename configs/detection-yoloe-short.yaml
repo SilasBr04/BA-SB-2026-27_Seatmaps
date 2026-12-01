@@ -1,11 +1,13 @@
 # Experiment (spike, 1 Dec 2026): YOLOE-seg with short, generic prompts. In the first YOLOE run
 # (configs/detection-yoloe.yaml) "office chair" and "computer monitor" found fewer chairs and
 # screens than the COCO classes chair / tv; this run checks whether the prompt wording is the
-# cause (docs/development/02-detection.md). Proposed, not a decided setting.
+# cause. Result: chairs as good as COCO, screens still not found
+# (docs/development/02-detection.md). Proposed, not a decided setting.
 #   seatmap run data/raw/pilot/room1.mp4 --room 4.02 --config configs/detection-yoloe-short.yaml --until detection
 detection:
-  model: yoloe-26s-seg.pt
-  prompts:                # prompt text -> target class; replaces `classes`
-    desk: desk
-    chair: chair
-    monitor: screen
+  models:
+    - model: yoloe-26s-seg.pt
+      prompts:            # prompt text -> target class
+        desk: desk
+        chair: chair
+        monitor: screen

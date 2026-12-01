@@ -12,17 +12,20 @@ frames:
   min_keyframe_gap_s: 0.75  # adjacent keyframes at least this far apart (no near-duplicates)
 
 detection:
-  model: yolo26s-seg.pt   # proposed; n / s / m chosen in the spike. Names of official weights are downloaded to models/
+  # Segmentation models; each target class (desk / chair / screen) must come from exactly one.
+  # Per model: `classes` maps the model's class names (fixed-class model, e.g. COCO), or `prompts`
+  # maps text prompts (open-vocabulary model, YOLOE) to the target classes. Experiment configs
+  # replace the whole list. Names of official weights are downloaded to models/.
+  models:                 # proposed; pretrained COCO finds no desks (1 Dec), see configs/detection-*.yaml
+    - model: yolo26s-seg.pt   # n / s / m chosen in the spike
+      classes:
+        dining table: desk
+        chair: chair
+        tv: screen
   image_size: 640         # px, model input size, proposed (Ultralytics default)
   confidence_threshold: 0.25  # proposed (Ultralytics default); tuned on pilot recordings only, never on evaluation rooms
   tracker: botsort        # botsort or bytetrack, proposed; BoT-SORT compensates camera motion
   device: null            # null = GPU if available, else CPU; e.g. "cpu", "0"
-  classes:                # model class name -> desk / chair / screen, proposed (pretrained COCO names)
-    dining table: desk
-    chair: chair
-    tv: screen
-  prompts: null           # open-vocabulary model only (YOLOE): text prompt -> desk / chair / screen;
-                          # replaces `classes`, e.g. configs/detection-yoloe.yaml (proposed, spike)
 
 reconstruction:
   method: vggt            # fallback: colmap

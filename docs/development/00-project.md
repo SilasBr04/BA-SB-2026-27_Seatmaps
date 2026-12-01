@@ -17,7 +17,7 @@ where they were written down; "—" means the reason still has to be recorded.
 | 3 Nov 2026 | GPU workstation set up: WSL2 + Ubuntu, Python 3.11, PyTorch cu128, VGGT, pycolmap (see below) | — |
 | 21 Nov 2026 | Stage 2 implemented, not yet run on a real video ([`02-detection.md`](02-detection.md)); technical setup v0.4 | — |
 | 30 Nov 2026 | Human in the loop changed: correction file instead of the BeSeated editor, which does not exist; manual baseline written as map records by a developer; technical setup v0.5 (see below) | — |
-| 1 Dec 2026 | First office pilot video (`room1.mp4`, run name `4.02`); stage 2 settings (model, prompts, NMS) chosen on it, so this room is a pilot room and is not used for the evaluation (see "Scope and workflow") | — |
+| 1 Dec 2026 | First office pilot video (`room1.mp4`, run name `4.02`); stage 2 settings (model, prompts, NMS) chosen on it, so this room is a pilot room and is not used for the evaluation (see "Scope and workflow") | `63954d4` |
 
 ## Scope and workflow
 

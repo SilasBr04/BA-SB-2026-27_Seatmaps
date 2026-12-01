@@ -215,15 +215,17 @@ Recording rules for the person filming: [`recording-guide.md`](recording-guide.m
 
 ### 5.5 Stage 2 – Detection + Tracking (Proposed)
 
-Every kept frame of stage 1 (not only the keyframes) is segmented with Ultralytics YOLO26-seg;
-detections are then tracked over the frames in time order.
+Every kept frame of stage 1 (not only the keyframes) is segmented with one or more
+Ultralytics segmentation models (YOLO26-seg, YOLOE-seg); detections are then tracked over the
+frames in time order.
 
-1. **Segment:** only the model classes listed in `detection.classes` are detected and mapped to
-   desk, chair or screen. Pretrained COCO start mapping: `dining table` → desk, `chair` →
-   chair, `tv` → screen. Listed names the model does not have are ignored, so the same
-   setting can also hold the class names of a fine-tuned model. For an open-vocabulary model
-   (Ultralytics YOLOE-seg), `detection.prompts` maps text prompts (e.g. `desk`) to the target
-   classes and replaces `classes` (Proposed, being tested).
+1. **Segment:** `detection.models` lists the models. Per model, `classes` maps the model's
+   class names to desk, chair or screen (pretrained COCO: `dining table` → desk, `chair` →
+   chair, `tv` → screen; names the model does not have are ignored, so the same setting can
+   hold the names of a fine-tuned model), or, for an open-vocabulary model (YOLOE-seg),
+   `prompts` maps text prompts (e.g. `desk`) to them. Each target class comes from exactly one
+   model, so no object is detected twice. Proposed: YOLOE with `desk` for desks plus COCO for
+   chairs and screens (`configs/detection-two-models.yaml`, being tested).
 2. **Track:** one tracker per target class (BoT-SORT, ByteTrack as alternative), so a chair
    cannot take over a desk's track. Detection and tracking are separate steps instead of
    `YOLO.track()`, because track mode drops every detection without a confirmed track (e.g. a
@@ -237,15 +239,16 @@ Output in `02_detections/`: `detections.json` (settings, summary, per kept frame
 timestamp, keyframe flag, image size and its detections with class, model class, confidence,
 track ID, box, polygons) and `debug/` (detections drawn on every frame, keyframe contact sheet,
 track timeline).
-Configurable: model weights, input size, confidence threshold, tracker, device, class mapping,
-text prompts (open-vocabulary models).
+Configurable: models (weights plus class mapping or text prompts each), input size, confidence
+threshold, tracker, device.
 Official weights given by name are downloaded to `models/` (not committed).
 
 **Status:** implemented; first run on a real office room on 1 Dec 2026. Result: the pretrained
 COCO classes find chairs and screens but only 1 of 8 desks, so **the pretrained classes do not
 suffice for desks**. A first test with YOLOE-seg and text prompts (`configs/detection-yoloe.yaml`,
-Proposed) finds the desks but fewer chairs and screens than COCO; prompt wording and NMS
-are being tested. Fine-tuning remains the fallback. Start values (`yolo26s-seg.pt`, input size 640,
+Proposed) finds the desks; with the prompt `chair` the chairs as well as COCO, but no prompt tried finds
+the screens, which COCO `tv` finds reliably (1 Dec). Next: both models together (YOLOE for
+desks, COCO for chairs and screens); fine-tuning remains the fallback. Start values (`yolo26s-seg.pt`, input size 640,
 confidence 0.25, BoT-SORT) are Proposed. Model, tracker and threshold are decided after the
 spike on the GPU workstation.
 

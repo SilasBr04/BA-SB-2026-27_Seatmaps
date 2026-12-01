@@ -2,16 +2,17 @@
 
 Reads: 01_frames/frames.json and the kept frames. Writes to 02_detections/: detections.json
 (per frame: class, mask polygons, box, confidence, track ID), debug/ (detections drawn on every
-frame, keyframe contact sheet, track timeline). Technology: Ultralytics YOLO26-seg +
-BoT-SORT / ByteTrack.
+frame, keyframe contact sheet, track timeline). Technology: Ultralytics YOLO26-seg and
+YOLOE-seg + BoT-SORT / ByteTrack.
 
 Steps (docs/technical-setup.md, section 5.5):
 
 1. Segment every kept frame (not only keyframes: more views per object help tracking and the
-   later merge in stage 4). Only model classes listed in `classes` are detected; they are
-   mapped to the target classes desk, chair and screen (pretrained COCO: "dining table" ->
-   desk, "tv" -> screen). With `prompts` set, an open-vocabulary model (YOLOE) detects the
-   prompt texts instead, and `prompts` replaces `classes` as the mapping.
+   later merge in stage 4) with each model listed in `models`. Per model, only the model
+   classes listed in its `classes` are detected and mapped to the target classes desk, chair
+   and screen (pretrained COCO: "chair" -> chair, "tv" -> screen); an open-vocabulary model
+   (YOLOE) gets `prompts` instead, whose texts become its classes (e.g. "desk" -> desk). Each
+   target class comes from exactly one model, so no object is detected twice.
 2. Track each target class with its own tracker over the frames in time order, so a chair can
    never take over a desk's track. Track IDs (e.g. `desk-3`) are a hint for stage 4, which
    merges objects across frames in 3D; a detection whose track is not (yet) confirmed keeps
@@ -43,19 +44,53 @@ TRACK_TIMELINE = "tracks.png"
 
 
 @dataclass(frozen=True)
-class Settings:
-    model: str
-    image_size: int
-    confidence_threshold: float
-    tracker: str
-    device: str | None
-    classes: dict[str, str]  # model class name -> target class
-    prompts: dict[str, str] | None  # text prompt -> target class (open-vocabulary model only)
+class ModelSettings:
+    """One segmentation model and the target classes taken from it."""
+
+    model: str  # weights file or name of official weights
+    classes: dict[str, str] | None  # model class name -> target class (fixed-class model)
+    prompts: dict[str, str] | None  # text prompt -> target class (open-vocabulary model)
 
     @property
     def mapping(self) -> dict[str, str]:
         """Model class name -> target class; with prompts, the prompts are the class names."""
-        return self.prompts if self.prompts is not None else self.classes
+        mapping = self.prompts if self.prompts is not None else self.classes
+        assert mapping is not None  # from_config requires exactly one of the two
+        return mapping
+
+    @property
+    def targets(self) -> set[str]:
+        return set(self.mapping.values())
+
+    @classmethod
+    def from_config(cls, entry: Any, position: int) -> ModelSettings:
+        where = f"models[{position}]"
+        if not isinstance(entry, dict):
+            raise UserError(f"detection: {where} must be a mapping with model and classes/prompts")
+        unknown = sorted(str(key) for key in set(entry) - {"model", "classes", "prompts"})
+        if unknown:
+            raise UserError(f"detection: {where} has unknown keys {', '.join(unknown)}")
+        if "model" not in entry:
+            raise UserError(f"detection: {where} needs a model")
+        if ("classes" in entry) == ("prompts" in entry):
+            raise UserError(
+                f"detection: {where} needs exactly one of classes (fixed-class model) "
+                "or prompts (open-vocabulary model)"
+            )
+        return cls(
+            model=text(entry, "model", where),
+            classes=class_mapping(entry, "classes", where) if "classes" in entry else None,
+            prompts=class_mapping(entry, "prompts", where) if "prompts" in entry else None,
+        )
+
+
+@dataclass(frozen=True)
+class Settings:
+    models: list[ModelSettings]
+    image_size: int
+    confidence_threshold: float
+    tracker: str
+    device: str | None
 
     @classmethod
     def from_config(cls, config: Any) -> Settings:
@@ -66,13 +101,11 @@ class Settings:
             # e.g. a run created before the key existed; its frozen config.yaml must be updated
             raise UserError(f"detection: missing settings in the run config: {', '.join(missing)}")
         settings = cls(
-            model=text(config, "model"),
+            models=model_list(config["models"]),
             image_size=whole_number(config, "image_size"),
             confidence_threshold=number(config, "confidence_threshold"),
             tracker=text(config, "tracker"),
             device=None if config["device"] is None else str(config["device"]),
-            classes=class_mapping(config, "classes"),
-            prompts=None if config["prompts"] is None else class_mapping(config, "prompts"),
         )
         if settings.image_size <= 0:
             raise UserError("detection: image_size must be > 0")
@@ -81,6 +114,22 @@ class Settings:
         if settings.tracker not in TRACKERS:
             raise UserError(f"detection: tracker must be one of {', '.join(TRACKERS)}")
         return settings
+
+
+def model_list(entries: Any) -> list[ModelSettings]:
+    if not isinstance(entries, list) or not entries:
+        raise UserError("detection: models must be a non-empty list of models")
+    models = [ModelSettings.from_config(entry, i) for i, entry in enumerate(entries)]
+    for i, first in enumerate(models):
+        for second in models[i + 1 :]:
+            shared = sorted(first.targets & second.targets)
+            if shared:
+                # two models would detect the same objects twice
+                raise UserError(
+                    f"detection: {', '.join(shared)} is mapped in both {first.model} and "
+                    f"{second.model}; each target class must come from one model"
+                )
+    return models
 
 
 def number(config: dict[str, Any], name: str) -> float:
@@ -98,24 +147,26 @@ def whole_number(config: dict[str, Any], name: str) -> int:
     return int(value)
 
 
-def text(config: dict[str, Any], name: str) -> str:
+def text(config: dict[str, Any], name: str, where: str = "") -> str:
     value = config[name]
     if not isinstance(value, str) or not value.strip():
-        raise UserError(f"detection: {name} must be a non-empty text, got {value!r}")
+        label = f"{where}.{name}" if where else name
+        raise UserError(f"detection: {label} must be a non-empty text, got {value!r}")
     return value
 
 
-def class_mapping(config: dict[str, Any], name: str) -> dict[str, str]:
+def class_mapping(entry: dict[str, Any], name: str, where: str) -> dict[str, str]:
     """`classes` (model class name -> target class) or `prompts` (prompt text -> target class)."""
-    classes = config[name]
+    label = f"{where}.{name}"
+    classes = entry[name]
     if not isinstance(classes, dict) or not classes:
-        raise UserError(f"detection: {name} must map model class names to desk, chair or screen")
+        raise UserError(f"detection: {label} must map model class names to desk, chair or screen")
     if any(not isinstance(k, str) or not k.strip() for k in classes):
-        raise UserError(f"detection: {name} must map non-empty texts, got {list(classes)!r}")
+        raise UserError(f"detection: {label} must map non-empty texts, got {list(classes)!r}")
     unknown = sorted({str(v) for v in classes.values()} - set(TARGET_CLASSES))
     if unknown:
         raise UserError(
-            f"detection: unknown target classes {', '.join(unknown)} in {name}; "
+            f"detection: unknown target classes {', '.join(unknown)} in {label}; "
             f"allowed: {', '.join(TARGET_CLASSES)}"
         )
     return {k: str(v) for k, v in classes.items()}
@@ -155,18 +206,24 @@ def execute(run: Run) -> None:
 
     frames_dir = run.stage_dir("frames")
     frames = load_kept_frames(frames_dir)
-    segmenter = model.YoloSegmenter(
-        settings.model,
-        settings.mapping,
-        settings.image_size,
-        settings.confidence_threshold,
-        settings.device,
-        None if settings.prompts is None else list(settings.prompts),
-    )
-    check_classes(settings.mapping, segmenter.class_names)
+    segmenters: list[tuple[model.Segmenter, dict[str, str]]] = [
+        (
+            model.YoloSegmenter(
+                m.model,
+                m.mapping,
+                settings.image_size,
+                settings.confidence_threshold,
+                settings.device,
+                None if m.prompts is None else list(m.prompts),
+            ),
+            m.mapping,
+        )
+        for m in settings.models
+    ]
+    check_classes([(mapping, seg.class_names) for seg, mapping in segmenters])
     trackers = {name: model.UltralyticsTracker(settings.tracker) for name in TARGET_CLASSES}
 
-    results = detect_and_track(frames, frames_dir, segmenter, trackers, settings.mapping)
+    results = detect_and_track(frames, frames_dir, segmenters, trackers)
     summary = summarize(results)
     data = {
         "settings": asdict(settings),
@@ -201,33 +258,41 @@ def load_kept_frames(frames_dir: Path) -> list[FrameDetections]:
     return sorted(frames, key=lambda f: f.timestamp_s)
 
 
-def check_classes(classes: dict[str, str], model_names: list[str]) -> None:
-    """Every target class needs at least one model class mapped to it; unknown names are ignored,
-    so one mapping can serve both the pretrained and a fine-tuned model."""
-    available = {target for name, target in classes.items() if name in model_names}
+def check_classes(models: list[tuple[dict[str, str], list[str]]]) -> None:
+    """Every target class needs a model class mapped to it in one of the models (per model: its
+    mapping and the class names of the loaded model). Mapped names a model does not have are
+    ignored, so one mapping can serve both the pretrained and a fine-tuned model."""
+    available = {
+        target for mapping, names in models for name, target in mapping.items() if name in names
+    }
     missing = [target for target in TARGET_CLASSES if target not in available]
     if missing:
+        names = "; ".join(", ".join(names) for _, names in models)
         raise UserError(
-            f"detection: no model class is mapped to {', '.join(missing)}; "
-            f"model classes: {', '.join(model_names)}"
+            f"detection: no model class is mapped to {', '.join(missing)}; model classes: {names}"
         )
 
 
 def detect_and_track(
     frames: list[FrameDetections],
     frames_dir: Path,
-    segmenter: model.Segmenter,
+    segmenters: list[tuple[model.Segmenter, dict[str, str]]],
     trackers: Mapping[str, model.Tracker],
-    classes: dict[str, str],
 ) -> list[FrameDetections]:
+    """`segmenters`: each model with its mapping (model class name -> target class)."""
     for frame in frames:
         image = read_image(frames_dir / frame.file)
         if image is None:
             raise UserError(f"cannot read frame {frames_dir / frame.file}; re-run stage 'frames'")
         frame.height, frame.width = image.shape[:2]
-        raw = [d for d in segmenter.detect(image) if d.class_name in classes]
+        raw = [
+            (mapping[d.class_name], d)
+            for segmenter, mapping in segmenters
+            for d in segmenter.detect(image)
+            if d.class_name in mapping
+        ]
         for target in TARGET_CLASSES:
-            own = [d for d in raw if classes[d.class_name] == target]
+            own = [d for t, d in raw if t == target]
             # every tracker sees every frame, also without detections, so lost tracks age
             ids = trackers[target].update(own, image)
             frame.detections.extend(

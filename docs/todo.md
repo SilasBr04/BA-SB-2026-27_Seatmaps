@@ -51,9 +51,14 @@ done, Claude can implement that stage. Decisions go into `technical-setup.md` af
 - [x] Run `configs/detection-yoloe.yaml` (YOLOE-seg, text prompts) on the office pilot video
       and compare with the COCO run (8 / 8 / 12 in the room): desks found (9 tracks), chairs
       and screens much worse than COCO
-- [ ] Re-run `configs/detection-yoloe.yaml` (now class-aware NMS) and run
-      `configs/detection-yoloe-short.yaml` (prompts `desk`, `chair`, `monitor`); then decide:
-      YOLOE alone, YOLOE for desks + COCO for chairs/screens, or fine-tuning
+- [x] Re-run `configs/detection-yoloe.yaml` with class-aware NMS: identical result, NMS is
+      not run for end-to-end models (YOLOE-26 / YOLO26)
+- [x] Run `configs/detection-yoloe-short.yaml` (prompts `desk`, `chair`, `monitor`): chairs as
+      good as COCO, desks unchanged, screens still not found (3 detections)
+- [x] Decide: YOLOE for desks + COCO for screens/chairs (two models), or fine-tuning →
+      try two models (1 Dec); implemented, `configs/detection-two-models.yaml`
+- [ ] Run `configs/detection-two-models.yaml` on the office pilot video; if good, make it the
+      default
 - [ ] Only if YOLOE is not good enough: fine-tune
 - [ ] Track fragmentation at 3 fps: slower recording enough, or more frames for stage 2?
 - [ ] If fine-tuning: choose Label Studio or CVAT, annotate pilot frames (desk, chair, screen)

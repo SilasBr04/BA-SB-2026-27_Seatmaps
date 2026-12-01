@@ -22,10 +22,13 @@ positions from frame to frame.
 | 23 Nov 2026 | Re-run with the GMC fix (new run, same video): no GMC warnings; same detections (2 desk, 43 chair, 34 screen), tracks now 0 / 6 / 4 (desk / chair / screen). One `NMS time limit 2.050s exceeded` warning | — |
 | 23 Nov 2026 | Overlays checked by eye: every chair and every screen but one found. Desks hardly detected; in the video they are barely ever fully in view and are covered with many items. Parts of the room were filmed more than once, so the same screens are detected again later under new track IDs (expected: tracking only links consecutive frames; merging is stage 4's job, decision 5) | — |
 | 23 Nov 2026 | Same video with `confidence_threshold: 0.10` (experiment config): 15 desk (0 tracks), 56 chair (6 tracks), 48 screen (4 tracks). A desk was almost found in one frame where it was not fully in view. Desk detections stay below 0.25, so BoT-SORT never starts a desk track (its default `new_track_thresh` is 0.25); the detections are still kept with `track_id: null`. Conclusion: this video (desks cluttered and hardly ever fully in view, room not a typical office) is not suited to judge desk detection; next step is a pilot video of a real office room before deciding threshold or fine-tuning | — |
-| 1 Dec 2026 | First run on a real office room (pilot run 4.02, details below): pretrained COCO classes find chairs and screens but only 1 of 8 desks. Decision 2 answered for desks: the pretrained classes do not suffice | — |
-| 1 Dec 2026 | Open-vocabulary option added: `prompts` setting for YOLOE-seg models (text prompt → target class, replaces `classes`), experiment config `configs/detection-yoloe.yaml` (`yoloe-26s-seg.pt`, prompts `desk`, `office chair`, `computer monitor`); unit-tested with a fake model, not yet run (decision 10) | — |
-| 1 Dec 2026 | First YOLOE run, same video (`runs/4.02_2026-12-01_1652`, details below): desks are now found (84 detections, 9 tracks), but chairs and screens much worse than with COCO. Ultralytics was missing its `clip` package (tokenizer for the text prompts) and installed it during the run, asking for a restart; added to the `gpu` extra like `lap`. The text encoder `mobileclip2_b.ts` (242 MB) is downloaded into the working directory (git-ignored) | — |
-| 1 Dec 2026 | NMS made class-aware for YOLOE too (decision 12); experiment config `configs/detection-yoloe-short.yaml` with the prompts `desk`, `chair`, `monitor` | — |
+| 1 Dec 2026 | First run on a real office room (pilot run 4.02, details below): pretrained COCO classes find chairs and screens but only 1 of 8 desks. Decision 2 answered for desks: the pretrained classes do not suffice | `23b865a` |
+| 1 Dec 2026 | Open-vocabulary option added: `prompts` setting for YOLOE-seg models (text prompt → target class, replaces `classes`), experiment config `configs/detection-yoloe.yaml` (`yoloe-26s-seg.pt`, prompts `desk`, `office chair`, `computer monitor`); unit-tested with a fake model, not yet run (decision 10) | `23b865a` |
+| 1 Dec 2026 | First YOLOE run, same video (`runs/4.02_2026-12-01_1652`, details below): desks are now found (84 detections, 9 tracks), but chairs and screens much worse than with COCO. Ultralytics was missing its `clip` package (tokenizer for the text prompts) and installed it during the run, asking for a restart; added to the `gpu` extra like `lap`. The text encoder `mobileclip2_b.ts` (242 MB) is downloaded into the working directory (git-ignored) | `63954d4` |
+| 1 Dec 2026 | NMS made class-aware for YOLOE too (decision 12); experiment config `configs/detection-yoloe-short.yaml` with the prompts `desk`, `chair`, `monitor` | `63954d4` |
+| 1 Dec 2026 | Run A: `configs/detection-yoloe.yaml` again with class-aware NMS (`runs/4.02_2026-12-01_1659`): all 134 detections identical to the first YOLOE run (84 desk / 43 chair / 7 screen; 9 / 6 / 0 tracks). Cause found in the Ultralytics source (8.4, `utils/nms.py`): YOLOE-26 and YOLO26 are end-to-end models, for which NMS is skipped and only the confidence threshold and class filter are applied, so `agnostic_nms` has no effect. The NMS hypothesis is rejected; the chair and screen losses come from the model / prompts. Decision 12 corrected | — |
+| 1 Dec 2026 | Run B: `configs/detection-yoloe-short.yaml`, prompts `desk`, `chair`, `monitor` (`runs/4.02_2026-12-01_1701`, details below): chairs as good as COCO, desks unchanged, screens still not found | — |
+| 1 Dec 2026 | Two models per frame (decisions 13, 14): the `detection` settings now hold a list `models`, each with `model` and either `classes` or `prompts`; the top-level `model`, `classes` and `prompts` are gone. Default unchanged (COCO only); experiment config `configs/detection-two-models.yaml` (YOLOE `desk` + COCO `chair`, `tv`); the other experiment configs converted to the new form. Unit-tested with fake models, not yet run. Runs created before this change cannot re-run stage 2 (their frozen config has no `models`) | — |
 
 ## Pilot run 4.02 (`runs/4.02_2026-12-01_1639`), office room, pretrained COCO classes
 
@@ -80,9 +83,39 @@ Findings (keyframe contact sheet and track timeline checked by eye):
   stools are missed; COCO `chair` found them.
 - **Screens almost gone:** `computer monitor` gives 7 low-confidence detections; COCO `tv` found
   the screens in almost every frame with mean confidence 0.64.
-- Not yet clear whether the prompt wording or the class-agnostic NMS (a chair box overlapping a
-  desk box) caused the chair losses; the next two runs separate the two effects (Open).
+- **Screens not tracked:** the 7 screen detections are spread over the video with confidence
+  0.25–0.34, so BoT-SORT never confirms a screen track; the problem is that screens are hardly
+  detected, not the tracker.
+- The class-agnostic NMS was suspected as a cause; run A (1 Dec, timeline) showed it is not:
+  end-to-end models run no NMS. Whether the prompt wording is the cause is tested with
+  `configs/detection-yoloe-short.yaml` (Open).
 - One `NMS time limit 2.050s exceeded` warning, as in the 23 Nov run.
+
+## Pilot run 4.02 with YOLOE, short prompts (`runs/4.02_2026-12-01_1701`)
+
+Same video and frames. `configs/detection-yoloe-short.yaml`: `yoloe-26s-seg.pt`, prompts
+`desk`, `chair`, `monitor`.
+
+| Class (prompt) | Real objects | Detections | Tracks | Untracked | Mean confidence (min–max) | YOLOE long prompts | COCO |
+|---|---|---|---|---|---|---|---|
+| desk (`desk`) | 8 | 84 | 9 | 42 | 0.53 (0.25–0.79) | 84 / 9 | 1 / 0 |
+| chair (`chair`) | 8 | 102 | 13 | 34 | 0.66 (0.25–0.89) | 43 / 6 | 107 / 14 |
+| screen (`monitor`) | 12 | 3 | 0 | 3 | 0.30 (0.26–0.32) | 7 / 0 | 98 / 18 |
+
+(Last two columns: detections / tracks.)
+
+Findings (keyframe contact sheet checked by eye):
+
+- **Prompt wording matters for chairs:** `chair` finds about as many chairs as COCO (102 vs.
+  107, mean confidence 0.66 vs. 0.63), including the black office chair and the purple and red
+  stools that `office chair` missed.
+- **Desks identical** to the long-prompt run (same 84 detections and confidences): the desk
+  prompt did not change, and the other prompts do not affect it.
+- **Screens:** neither `computer monitor` nor `monitor` works with YOLOE-26s (7 and 3
+  detections); COCO `tv` finds the same screens in almost every frame. The screens in this room
+  were switched off (black).
+- Conclusion: no single model covers all three classes here. YOLOE finds desks (COCO does not),
+  COCO finds screens (YOLOE does not); chairs work with both.
 
 ## Decisions
 
@@ -98,8 +131,10 @@ Findings (keyframe contact sheet and track timeline checked by eye):
 | 8 | Start values: `yolo26s-seg.pt`, input size 640, confidence 0.25, tracker defaults | Ultralytics defaults and a middle model size, only to run the spike; to be compared there | Proposed |
 | 9 | Debug output: detections drawn on every frame, keyframe contact sheet, track timeline | Overlays to judge the detections; the timeline shows at a glance whether tracks are stable or fragmented | Implemented |
 | 10 | Try open-vocabulary segmentation (Ultralytics YOLOE-seg with text prompts) before fine-tuning | COCO has no desk class (decision 2, 1 Dec). YOLOE is part of the installed Ultralytics (8.4), so masks, boxes and `detections.json` stay the same and the change is a setting (`prompts`) instead of a new adapter; it needs no annotation, while fine-tuning needs annotated frames first. Fine-tuning stays the fallback if YOLOE is not good enough. Agreed 1 Dec | Proposed |
-| 11 | `prompts` is a separate setting, not new keys in `classes` | Experiment configs are merged key by key into the defaults, so prompt keys added to `classes` would be combined with the COCO names `dining table`, `chair`, `tv`, which would then become prompts too. With `prompts` set, it replaces `classes` completely | Implemented |
-| 12 | Class-aware NMS also for YOLOE (`agnostic_nms=False`) | Ultralytics runs YOLOE with class-agnostic NMS by default, so a chair whose box overlaps a desk box enough can suppress the desk or the other way round; office chairs stand at desks, so their boxes often overlap. The closed-vocabulary models use class-aware NMS, so this also keeps the two model types comparable. Consequence: two synonymous prompts (e.g. `chair` and `office chair`) could both detect the same object, so use one prompt per target class | Implemented |
+| 11 | `prompts` is a separate setting, not new keys in `classes` | Experiment configs are merged key by key into the defaults, so prompt keys added to `classes` would be combined with the COCO names `dining table`, `chair`, `tv`, which would then become prompts too. With `prompts` set, it replaces `classes` completely | Implemented; since decision 13 per model entry (`classes` or `prompts`), and an experiment config replaces the whole `models` list |
+| 12 | Class-aware NMS also for YOLOE (`agnostic_nms=False`) | Ultralytics runs YOLOE with class-agnostic NMS by default, so a chair whose box overlaps a desk box enough could suppress the desk or the other way round. **Correction 1 Dec (run A):** YOLOE-26 and YOLO26 are end-to-end models and run no NMS, so the setting has no effect on them; it only matters for models with NMS (e.g. `yoloe-11*`). Kept, because it is harmless and keeps such models class-aware like the COCO models. Consequence there: two synonymous prompts (e.g. `chair` and `office chair`) could both detect the same object, so use one prompt per target class | Implemented (no effect on the 26 models) |
+| 13 | Two models per frame: YOLOE-26s with the prompt `desk` for desks, YOLO26s COCO for chairs (`chair`) and screens (`tv`) | No single model found all three classes in the office pilot run: COCO finds no desks, YOLOE finds no screens (runs A and B); both are already installed and need no annotation, unlike fine-tuning. Chairs work with both; they are taken from COCO so YOLOE is used only for what COCO lacks. Cost: a second model pass per frame. Agreed 1 Dec as the next try | Proposed (experiment config) |
+| 14 | Each target class comes from exactly one model; a config mapping a class in two models is a user error | Two models detecting the same class would report every object twice, and stage 2 cannot tell which detections show the same object | Implemented |
 
 ## Adapted to the code review conventions (21 Nov)
 
@@ -115,11 +150,10 @@ The first draft was written before the stage 1 code reviews (`development/00-pro
 
 ## Open
 
-- Re-run `configs/detection-yoloe.yaml` with class-aware NMS (effect of decision 12) and run
-  `configs/detection-yoloe-short.yaml` (effect of the prompt wording). If YOLOE stays worse
-  than COCO for chairs and screens, options are: a larger YOLOE model, or two models in
-  stage 2 (YOLOE for desks, YOLO26 COCO for chairs and screens); otherwise fine-tune (Label
-  Studio or CVAT, SAM 3 pre-annotation).
+- Run `configs/detection-two-models.yaml` on the office pilot video and compare with the COCO
+  and YOLOE runs. If it works, make it the default; otherwise fine-tune (Label Studio or CVAT,
+  SAM 3 pre-annotation).
+- Compute time of two models per frame (reported separately for H1).
 - Desks further back or behind other desks are often missed (YOLOE run); check whether a
   slower recording that walks into the aisles fixes this.
 - Track fragmentation at 3 fps (pilot run 4.02): check whether a slower recording is enough,

@@ -2,7 +2,7 @@ import json
 from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import Any
 
 import numpy as np
 import pytest
@@ -23,13 +23,11 @@ CLASSES = {
     "screen": "screen",
 }
 SETTINGS: dict[str, Any] = {
-    "model": "fake-seg.pt",
+    "models": [{"model": "fake-seg.pt", "classes": CLASSES}],
     "image_size": 640,
     "confidence_threshold": 0.25,
     "tracker": "botsort",
     "device": None,
-    "classes": CLASSES,
-    "prompts": None,
 }
 COCO_NAMES = ["person", "chair", "dining table", "tv", "laptop"]
 
@@ -142,31 +140,59 @@ def test_rerun_removes_stale_overlays(tmp_path: Path, fake_model: None) -> None:
 
 
 def test_every_target_class_needs_a_model_class() -> None:
-    check_classes(CLASSES, COCO_NAMES)
-    check_classes(CLASSES, ["desk", "chair", "screen"])  # fine-tuned model
+    check_classes([(CLASSES, COCO_NAMES)])
+    check_classes([(CLASSES, ["desk", "chair", "screen"])])  # fine-tuned model
     with pytest.raises(UserError, match="screen"):
-        check_classes(CLASSES, ["chair", "dining table"])
+        check_classes([(CLASSES, ["chair", "dining table"])])
+    # two models together cover all target classes
+    check_classes([({"desk": "desk"}, ["desk"]), (CLASSES, ["chair", "tv"])])
 
 
 @pytest.mark.parametrize(
     ("key", "value", "message"),
     [
-        ("model", None, "model"),
+        ("models", None, "models"),
+        ("models", [], "models"),
         ("confidence_threshold", 1.0, "confidence_threshold"),
         ("tracker", "sort", "tracker"),
-        ("classes", {"tv": "monitor"}, "monitor"),
-        ("classes", None, "classes"),
         ("image_size", "640", "image_size"),
         ("image_size", 640.5, "whole number"),
         ("confidence_threshold", True, "confidence_threshold"),
-        ("prompts", {"office chair": "seat"}, "seat in prompts"),
-        ("prompts", {}, "prompts"),
-        ("prompts", {"": "desk"}, "non-empty"),
     ],
 )
 def test_invalid_settings_are_rejected(key: str, value: Any, message: str) -> None:
     with pytest.raises(UserError, match=message):
         Settings.from_config(SETTINGS | {key: value})
+
+
+@pytest.mark.parametrize(
+    ("entry", "message"),
+    [
+        ("yolo26s-seg.pt", "must be a mapping"),
+        ({"classes": CLASSES}, "needs a model"),
+        ({"model": None, "classes": CLASSES}, r"models\[0\]\.model"),
+        ({"model": "m.pt"}, "exactly one of classes"),
+        ({"model": "m.pt", "classes": CLASSES, "prompts": {"desk": "desk"}}, "exactly one"),
+        ({"model": "m.pt", "classes": CLASSES, "conf": 0.1}, "unknown keys conf"),
+        ({"model": "m.pt", "classes": {"tv": "monitor"}}, "monitor"),
+        ({"model": "m.pt", "classes": None}, "classes"),
+        ({"model": "m.pt", "prompts": {"office chair": "seat"}}, r"seat in models\[0\]\.prompts"),
+        ({"model": "m.pt", "prompts": {}}, "prompts"),
+        ({"model": "m.pt", "prompts": {"": "desk"}}, "non-empty"),
+    ],
+)
+def test_invalid_model_entries_are_rejected(entry: Any, message: str) -> None:
+    with pytest.raises(UserError, match=message):
+        Settings.from_config(SETTINGS | {"models": [entry]})
+
+
+def test_a_target_class_from_two_models_is_rejected() -> None:
+    models = [
+        {"model": "yoloe.pt", "prompts": {"desk": "desk", "chair": "chair"}},
+        {"model": "coco.pt", "classes": {"chair": "chair", "tv": "screen"}},
+    ]
+    with pytest.raises(UserError, match=r"chair is mapped in both yoloe.pt and coco.pt"):
+        Settings.from_config(SETTINGS | {"models": models})
 
 
 def test_missing_section_is_reported() -> None:
@@ -220,44 +246,49 @@ def test_missing_ultralytics_gives_install_hint(monkeypatch: pytest.MonkeyPatch)
 
 
 class PromptSegmenter:
-    """Open-vocabulary fake: its class names are the prompts it was given."""
-
-    instances: ClassVar[list["PromptSegmenter"]] = []
+    """Open-vocabulary fake: its class names are the prompts it was given; it also "sees" a
+    chair and a monitor, which are not in its prompts here and must be ignored."""
 
     def __init__(self, *args: Any) -> None:
         self.args = args
-        PromptSegmenter.instances.append(self)
 
     @property
     def class_names(self) -> list[str]:
         return list(self.args[5])
 
     def detect(self, image: MatLike) -> list[RawDetection]:
-        return [detection("desk"), detection("office chair"), detection("computer monitor")]
+        return [detection("desk", 0.6), detection("chair"), detection("monitor")]
 
 
-def test_prompts_replace_the_class_mapping(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(model, "YoloSegmenter", PromptSegmenter)
+def test_two_models_each_provide_their_target_classes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    created: list[Any] = []
+
+    def segmenter(*args: Any) -> Any:
+        fake = FakeSegmenter(*args) if args[5] is None else PromptSegmenter(*args)
+        created.append(fake)
+        return fake
+
+    monkeypatch.setattr(model, "YoloSegmenter", segmenter)
     monkeypatch.setattr(model, "UltralyticsTracker", FakeTracker)
-    prompts = {"desk": "desk", "office chair": "chair", "computer monitor": "screen"}
+    models = [
+        {"model": "yoloe.pt", "prompts": {"desk": "desk"}},
+        {"model": "coco.pt", "classes": {"chair": "chair", "tv": "screen"}},
+    ]
     run = make_run(tmp_path, [frame(0)])
-    run.config["detection"] = SETTINGS | {"prompts": prompts}
+    run.config["detection"] = SETTINGS | {"models": models}
     stage.execute(run)
 
-    segmenter = PromptSegmenter.instances[-1]
-    assert segmenter.args[1] == prompts  # wanted classes are the prompts, not `classes`
-    assert segmenter.args[5] == ["desk", "office chair", "computer monitor"]
+    yoloe, coco = created
+    assert (yoloe.args[0], yoloe.args[1], yoloe.args[5]) == ("yoloe.pt", {"desk": "desk"}, ["desk"])
+    assert isinstance(coco, FakeSegmenter)  # fixed-class model: no prompts
     data = json.loads((run.stage_dir("detection") / "detections.json").read_text("utf-8"))
     found = data["frames"][0]["detections"]
-    assert [(d["class"], d["source_class"]) for d in found] == [
-        ("desk", "desk"),
-        ("chair", "office chair"),
-        ("screen", "computer monitor"),
+    # desk only from YOLOE (COCO's "dining table" is not mapped), chair and screen only from COCO
+    assert [(d["class"], d["source_class"], d["confidence"]) for d in found] == [
+        ("desk", "desk", 0.6),
+        ("chair", "chair", 0.5),
+        ("screen", "tv", 0.3),
     ]
-    assert data["settings"]["prompts"] == prompts
-
-
-def test_settings_without_prompts_use_classes() -> None:
-    settings = Settings.from_config(SETTINGS)
-    assert settings.prompts is None
-    assert settings.mapping == CLASSES
+    assert [m["model"] for m in data["settings"]["models"]] == ["yoloe.pt", "coco.pt"]
