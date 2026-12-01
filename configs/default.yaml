@@ -21,6 +21,8 @@ detection:
     dining table: desk
     chair: chair
     tv: screen
+  prompts: null           # open-vocabulary model only (YOLOE): text prompt -> desk / chair / screen;
+                          # replaces `classes`, e.g. configs/detection-yoloe.yaml (proposed, spike)
 
 reconstruction:
   method: vggt            # fallback: colmap

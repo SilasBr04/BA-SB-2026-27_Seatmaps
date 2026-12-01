@@ -49,3 +49,5 @@ models/
 *.pt
 *.pth
 *.onnx
+# YOLOE text encoder, downloaded by Ultralytics into the working directory
+mobileclip*.ts

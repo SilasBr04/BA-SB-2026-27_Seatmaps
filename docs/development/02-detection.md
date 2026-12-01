@@ -22,13 +22,45 @@ positions from frame to frame.
 | 23 Nov 2026 | Re-run with the GMC fix (new run, same video): no GMC warnings; same detections (2 desk, 43 chair, 34 screen), tracks now 0 / 6 / 4 (desk / chair / screen). One `NMS time limit 2.050s exceeded` warning | — |
 | 23 Nov 2026 | Overlays checked by eye: every chair and every screen but one found. Desks hardly detected; in the video they are barely ever fully in view and are covered with many items. Parts of the room were filmed more than once, so the same screens are detected again later under new track IDs (expected: tracking only links consecutive frames; merging is stage 4's job, decision 5) | — |
 | 23 Nov 2026 | Same video with `confidence_threshold: 0.10` (experiment config): 15 desk (0 tracks), 56 chair (6 tracks), 48 screen (4 tracks). A desk was almost found in one frame where it was not fully in view. Desk detections stay below 0.25, so BoT-SORT never starts a desk track (its default `new_track_thresh` is 0.25); the detections are still kept with `track_id: null`. Conclusion: this video (desks cluttered and hardly ever fully in view, room not a typical office) is not suited to judge desk detection; next step is a pilot video of a real office room before deciding threshold or fine-tuning | — |
+| 1 Dec 2026 | First run on a real office room (pilot run 4.02, details below): pretrained COCO classes find chairs and screens but only 1 of 8 desks. Decision 2 answered for desks: the pretrained classes do not suffice | — |
+| 1 Dec 2026 | Open-vocabulary option added: `prompts` setting for YOLOE-seg models (text prompt → target class, replaces `classes`), experiment config `configs/detection-yoloe.yaml` (`yoloe-26s-seg.pt`, prompts `desk`, `office chair`, `computer monitor`); unit-tested with a fake model, not yet run (decision 10) | — |
+
+## Pilot run 4.02 (`runs/4.02_2026-12-01_1639`), office room, pretrained COCO classes
+
+Video `data/raw/pilot/room1.mp4`: real office room, portrait, 720 × 1280, 24.8 s (stage 1
+numbers in `01-frames.md`). Default settings (`yolo26s-seg.pt`, 640 px, confidence 0.25,
+BoT-SORT). Ground truth counted in the room by the user: 8 desks, each with 1 chair (8 chairs);
+4 desks with 2 monitors and 4 with 1 (12 screens).
+
+| Class | Real objects | Detections | Tracks | Untracked detections | Mean confidence (min–max) |
+|---|---|---|---|---|---|
+| desk (`dining table`) | 8 | 1 | 0 | 1 | 0.27 |
+| chair | 8 | 107 | 14 | 42 | 0.63 (0.26–0.93) |
+| screen (`tv`) | 12 | 98 | 18 | 34 | 0.64 (0.25–0.91) |
+
+Findings (overlays, keyframe contact sheet and track timeline checked by eye):
+
+- **Desks:** the desks (white benches on grey frames, mostly seen from the side) are in view in
+  most frames, but COCO `dining table` fired only once, on a fragment at the image edge
+  (confidence 0.27). This is not a threshold problem as in the 23 Nov video (there the desks
+  were cluttered and hardly in view): the pretrained class does not cover office desks. Lowering
+  the threshold was therefore not tried again.
+- **Chairs and screens:** clean masks and high confidence; the office chairs and the purple
+  stools are both detected as `chair`. No false detections seen in the keyframes.
+- **Tracking fragments:** 14 chair tracks for 8 chairs and 18 screen tracks for 12 screens; most
+  tracks last 1–3 sampled frames and about a third of the detections have no track. At 3 fps
+  and with the fast camera motion of this video, objects move too far between sampled frames
+  for BoT-SORT to link them. Stage 4 merges in 3D anyway (decision 5), so this is a finding,
+  not a blocker; see Open.
+- 4 of the 16 keyframes show only wall, door or calendar and contain no furniture (stage 1 /
+  recording guide).
 
 ## Decisions
 
 | # | Decision | Why | Status |
 |---|---|---|---|
 | 1 | Segment every kept frame, not only the keyframes | More views per object make tracking possible (at 3 fps) and give stage 4 more observations; VGGT's frame limit (measured in the stage 3 spike) does not apply to detection (`01-frames.md`, problem) | Proposed |
-| 2 | Map model classes to desk / chair / screen via a config table; start with COCO `dining table`, `chair`, `tv` | Pretrained COCO has no "desk" class; the table lets a fine-tuned model with its own names use the same code. Whether COCO is good enough is decided in the spike | Proposed |
+| 2 | Map model classes to desk / chair / screen via a config table; start with COCO `dining table`, `chair`, `tv` | Pretrained COCO has no "desk" class; the table lets a fine-tuned model with its own names use the same code. Whether COCO is good enough is decided in the spike. **1 Dec:** for desks it is not (1 of 8 desks found in the office pilot run); `chair` and `tv` work | Mapping: Implemented; COCO for desks: rejected |
 | 3 | Run detection and tracking as two steps instead of `YOLO.track()` | In the Ultralytics source (8.4), track mode replaces the results with the tracked subset: a detection without a confirmed track (new object, or an object seen in only one sampled frame) is dropped. Here every detection is kept and only the track ID is missing (`null`) | Implemented |
 | 4 | One tracker per target class | Ultralytics trackers associate by box overlap and ignore the class; a chair in front of a desk could take over the desk's track | Implemented |
 | 5 | Track IDs are only a hint for stage 4 | Tracking on sampled frames with gaps (dropped blurry frames) will fragment tracks; stage 4 merges in 3D anyway | Proposed |
@@ -36,6 +68,8 @@ positions from frame to frame.
 | 7 | Masks as outer contour polygons (frame pixels) in `detections.json`, computed from full-resolution masks (`retina_masks`) | Bit masks for every detection of every frame would be hundreds of MB per run; polygons are small and can be rasterized again. Several polygons per object, because a partly occluded desk falls into several parts. Holes are not kept | Proposed |
 | 8 | Start values: `yolo26s-seg.pt`, input size 640, confidence 0.25, tracker defaults | Ultralytics defaults and a middle model size, only to run the spike; to be compared there | Proposed |
 | 9 | Debug output: detections drawn on every frame, keyframe contact sheet, track timeline | Overlays to judge the detections; the timeline shows at a glance whether tracks are stable or fragmented | Implemented |
+| 10 | Try open-vocabulary segmentation (Ultralytics YOLOE-seg with text prompts) before fine-tuning | COCO has no desk class (decision 2, 1 Dec). YOLOE is part of the installed Ultralytics (8.4), so masks, boxes and `detections.json` stay the same and the change is a setting (`prompts`) instead of a new adapter; it needs no annotation, while fine-tuning needs annotated frames first. Fine-tuning stays the fallback if YOLOE is not good enough. Agreed 1 Dec | Proposed |
+| 11 | `prompts` is a separate setting, not new keys in `classes` | Experiment configs are merged key by key into the defaults, so prompt keys added to `classes` would be combined with the COCO names `dining table`, `chair`, `tv`, which would then become prompts too. With `prompts` set, it replaces `classes` completely | Implemented |
 
 ## Adapted to the code review conventions (21 Nov)
 
@@ -51,8 +85,14 @@ The first draft was written before the stage 1 code reviews (`development/00-pro
 
 ## Open
 
-- Run the spike on the pilot frames: detection quality of the pretrained classes, model size
-  (n / s / m), BoT-SORT vs. ByteTrack, confidence threshold (tuned on pilot recordings only).
+- Run `configs/detection-yoloe.yaml` on the office pilot video and compare with the COCO run
+  above (desks found, chairs and screens still as good?). If desks are still missed, try other
+  prompts (e.g. `office desk`, `table`) and the `-seg-pf` / larger YOLOE models; otherwise
+  fine-tune (Label Studio or CVAT, SAM 3 pre-annotation).
+- Track fragmentation at 3 fps (pilot run 4.02): check whether a slower recording is enough,
+  or whether stage 2 needs more frames than stage 1 samples (e.g. a higher `sample_fps`).
+- Model size (n / s / m), BoT-SORT vs. ByteTrack, confidence threshold (tuned on pilot
+  recordings only).
 - Laptops on desks: COCO class `laptop` is not mapped yet; whether it counts as a screen is a
   seat-derivation question (stage 5).
 - The spike runs on the GPU workstation: Ultralytics is already installed there (`gpu` extra,

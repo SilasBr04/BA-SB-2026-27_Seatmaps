@@ -1,0 +1,10 @@
+# Experiment (spike, 1 Dec 2026): open-vocabulary segmentation with text prompts instead of the
+# pretrained COCO classes, which found 1 of 8 desks in the office pilot video (COCO has no
+# "desk"; docs/development/02-detection.md). Proposed, not a decided setting.
+#   seatmap run data/raw/pilot/room1.mp4 --room 4.02 --config configs/detection-yoloe.yaml --until detection
+detection:
+  model: yoloe-26s-seg.pt
+  prompts:                # prompt text -> target class; replaces `classes`
+    desk: desk
+    office chair: chair
+    computer monitor: screen

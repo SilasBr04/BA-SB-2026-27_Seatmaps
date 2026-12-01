@@ -2,7 +2,7 @@ import json
 from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 import numpy as np
 import pytest
@@ -29,6 +29,7 @@ SETTINGS: dict[str, Any] = {
     "tracker": "botsort",
     "device": None,
     "classes": CLASSES,
+    "prompts": None,
 }
 COCO_NAMES = ["person", "chair", "dining table", "tv", "laptop"]
 
@@ -158,6 +159,9 @@ def test_every_target_class_needs_a_model_class() -> None:
         ("image_size", "640", "image_size"),
         ("image_size", 640.5, "whole number"),
         ("confidence_threshold", True, "confidence_threshold"),
+        ("prompts", {"office chair": "seat"}, "seat in prompts"),
+        ("prompts", {}, "prompts"),
+        ("prompts", {"": "desk"}, "non-empty"),
     ],
 )
 def test_invalid_settings_are_rejected(key: str, value: Any, message: str) -> None:
@@ -213,3 +217,47 @@ def test_missing_ultralytics_gives_install_hint(monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setattr(builtins, "__import__", no_ultralytics)
     with pytest.raises(UserError, match=r"\.\[gpu\]"):
         model.import_ultralytics()
+
+
+class PromptSegmenter:
+    """Open-vocabulary fake: its class names are the prompts it was given."""
+
+    instances: ClassVar[list["PromptSegmenter"]] = []
+
+    def __init__(self, *args: Any) -> None:
+        self.args = args
+        PromptSegmenter.instances.append(self)
+
+    @property
+    def class_names(self) -> list[str]:
+        return list(self.args[5])
+
+    def detect(self, image: MatLike) -> list[RawDetection]:
+        return [detection("desk"), detection("office chair"), detection("computer monitor")]
+
+
+def test_prompts_replace_the_class_mapping(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(model, "YoloSegmenter", PromptSegmenter)
+    monkeypatch.setattr(model, "UltralyticsTracker", FakeTracker)
+    prompts = {"desk": "desk", "office chair": "chair", "computer monitor": "screen"}
+    run = make_run(tmp_path, [frame(0)])
+    run.config["detection"] = SETTINGS | {"prompts": prompts}
+    stage.execute(run)
+
+    segmenter = PromptSegmenter.instances[-1]
+    assert segmenter.args[1] == prompts  # wanted classes are the prompts, not `classes`
+    assert segmenter.args[5] == ["desk", "office chair", "computer monitor"]
+    data = json.loads((run.stage_dir("detection") / "detections.json").read_text("utf-8"))
+    found = data["frames"][0]["detections"]
+    assert [(d["class"], d["source_class"]) for d in found] == [
+        ("desk", "desk"),
+        ("chair", "office chair"),
+        ("screen", "computer monitor"),
+    ]
+    assert data["settings"]["prompts"] == prompts
+
+
+def test_settings_without_prompts_use_classes() -> None:
+    settings = Settings.from_config(SETTINGS)
+    assert settings.prompts is None
+    assert settings.mapping == CLASSES

@@ -34,17 +34,24 @@ done, Claude can implement that stage. Decisions go into `technical-setup.md` af
 - [ ] Recording guide: give reasons for, or check on the office pilot video, the rules marked
       *(unverified)* (10 s per turn, 30 fps, no HDR, no wide-angle, stabilization off)
 - [ ] Recording guide: decide portrait vs. landscape and screens on/off after the stage 2/3 spike
-- [ ] Record a pilot video of a real office room (several desks), following the guide
+- [x] Record a pilot video of a real office room (several desks): `room1.mp4`, 1 Dec, run
+      `4.02_2026-12-01_1639` (24.8 s and 720p, so not fully following the guide)
+- [ ] Record the office room again following guide v0.3 (≥ 60 s, slower, 1080p, no blank-wall
+      views) and compare with run `4.02_2026-12-01_1639`
 - [x] Record 1–2 pilot videos of a room that is **not** an evaluation room; put them in
       `data/raw/pilot/`
 
 ## 2. Detection + tracking — implemented, needs the spike to choose model and settings
 
 - [x] Stage implemented (`python -m seatmap detection <run_dir>`), tested with a fake model
-- [ ] Run the spike on the GPU workstation: pretrained YOLO26-seg on pilot frames, look at
-      `02_detections/debug/` (overlays, keyframe sheet, track timeline)
-- [ ] Decide: are pretrained classes good enough (desk ≈ "dining table", "chair", "tv"),
-      or is fine-tuning needed?
+- [x] Run the spike on the GPU workstation: pretrained YOLO26-seg on the office pilot frames
+      (1 Dec: 1 of 8 desks; chairs and screens found, tracks fragmented)
+- [x] Decide: are pretrained classes good enough (desk ≈ "dining table", "chair", "tv")?
+      No for desks (1 Dec); chair and tv work
+- [ ] Run `configs/detection-yoloe.yaml` (YOLOE-seg, text prompts) on the office pilot video
+      and compare desks / chairs / screens with the COCO run (8 / 8 / 12 in the room)
+- [ ] Only if YOLOE is not good enough: fine-tune
+- [ ] Track fragmentation at 3 fps: slower recording enough, or more frames for stage 2?
 - [ ] If fine-tuning: choose Label Studio or CVAT, annotate pilot frames (desk, chair, screen)
 - [ ] Choose model size (n / s / m) and tracker (BoT-SORT or ByteTrack) based on the spike
 - [ ] Decide whether laptops on desks count as screens (COCO class `laptop`, not mapped yet)

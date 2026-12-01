@@ -35,6 +35,7 @@ for VGGT.
 | 3 Nov 2026 | Start values confirmed (decisions 1, 5, 7, 10, 11, 13 → Decided) | — |
 | 3 Nov 2026 | Recording guide reviewed → v0.2: no moving of furniture/screens, all walls and corners in view, no phone rotation, glass walls, stabilization; rules without observed basis marked *(unverified)*; H1 timing and screens on/off added as open points | — |
 | 21 Nov 2026 | Pilot run folders `test_2026-11-02_1144`, `test_2026-11-02_1153` and `test_2026-11-03_1653` deleted as no longer needed (never committed); their numbers and findings are kept below. Run 3 can be recreated from `data/raw/pilot/test.mp4` with the current code; runs 1 and 2 only by checking out their commits | — |
+| 1 Dec 2026 | First pilot video of a real office room: run `4.02_2026-12-01_1639` (see below) | — |
 
 ## Decisions
 
@@ -160,6 +161,29 @@ Second review (3 Nov):
 
 Re-running stage 1 on pilot run 3 after the first review's fixes gave the same frames and keyframes;
 only the reported threshold changed from 30.52 to 30.5218 (unrounded).
+
+## Pilot run 4 (`runs/4.02_2026-12-01_1639`), office room
+
+Video `data/raw/pilot/room1.mp4`: real office room with 8 desks, recorded on 1 Dec 2026,
+portrait, **720 × 1280** (the guide asks for 1080p), 29.9 fps, rotation metadata 90°, 24.8 s.
+Default settings.
+
+| Metric | Value |
+|---|---|
+| Sampled / kept / dropped | 75 / 64 / 11 (15 % dropped; pilot video 1: 27 %) |
+| Keyframe windows / keyframes | 16 / 16 (no empty window) |
+| Sharpness threshold | 88.6 (mean 177.3) |
+
+Findings:
+
+- Sharpness is not the problem: fewer frames were dropped than in the first pilot video.
+- **Too short again:** 24.8 s gives only 16 keyframes instead of 40 (cutoff 60 s), and only 75
+  sampled frames for detection.
+- **4 of 16 keyframes show no furniture** (#270, #310 cupboard and coat stand; #529, #559 blank
+  wall and calendar). For VGGT they are a quarter of its input; whether they help the
+  reconstruction (walls, room shape) or only cost frames is checked in the stage 3 spike.
+- The camera moved fast: in the sampled frames the same desks appear at very different image
+  positions, which fragments the stage 2 tracks (`02-detection.md`).
 
 ## Open
 

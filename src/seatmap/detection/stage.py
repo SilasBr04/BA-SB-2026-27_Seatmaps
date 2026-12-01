@@ -10,7 +10,8 @@ Steps (docs/technical-setup.md, section 5.5):
 1. Segment every kept frame (not only keyframes: more views per object help tracking and the
    later merge in stage 4). Only model classes listed in `classes` are detected; they are
    mapped to the target classes desk, chair and screen (pretrained COCO: "dining table" ->
-   desk, "tv" -> screen).
+   desk, "tv" -> screen). With `prompts` set, an open-vocabulary model (YOLOE) detects the
+   prompt texts instead, and `prompts` replaces `classes` as the mapping.
 2. Track each target class with its own tracker over the frames in time order, so a chair can
    never take over a desk's track. Track IDs (e.g. `desk-3`) are a hint for stage 4, which
    merges objects across frames in 3D; a detection whose track is not (yet) confirmed keeps
@@ -49,6 +50,12 @@ class Settings:
     tracker: str
     device: str | None
     classes: dict[str, str]  # model class name -> target class
+    prompts: dict[str, str] | None  # text prompt -> target class (open-vocabulary model only)
+
+    @property
+    def mapping(self) -> dict[str, str]:
+        """Model class name -> target class; with prompts, the prompts are the class names."""
+        return self.prompts if self.prompts is not None else self.classes
 
     @classmethod
     def from_config(cls, config: Any) -> Settings:
@@ -64,7 +71,8 @@ class Settings:
             confidence_threshold=number(config, "confidence_threshold"),
             tracker=text(config, "tracker"),
             device=None if config["device"] is None else str(config["device"]),
-            classes=class_mapping(config),
+            classes=class_mapping(config, "classes"),
+            prompts=None if config["prompts"] is None else class_mapping(config, "prompts"),
         )
         if settings.image_size <= 0:
             raise UserError("detection: image_size must be > 0")
@@ -97,17 +105,20 @@ def text(config: dict[str, Any], name: str) -> str:
     return value
 
 
-def class_mapping(config: dict[str, Any]) -> dict[str, str]:
-    classes = config["classes"]
+def class_mapping(config: dict[str, Any], name: str) -> dict[str, str]:
+    """`classes` (model class name -> target class) or `prompts` (prompt text -> target class)."""
+    classes = config[name]
     if not isinstance(classes, dict) or not classes:
-        raise UserError("detection: classes must map model class names to desk, chair or screen")
+        raise UserError(f"detection: {name} must map model class names to desk, chair or screen")
+    if any(not isinstance(k, str) or not k.strip() for k in classes):
+        raise UserError(f"detection: {name} must map non-empty texts, got {list(classes)!r}")
     unknown = sorted({str(v) for v in classes.values()} - set(TARGET_CLASSES))
     if unknown:
         raise UserError(
-            f"detection: unknown target classes {', '.join(unknown)}; "
+            f"detection: unknown target classes {', '.join(unknown)} in {name}; "
             f"allowed: {', '.join(TARGET_CLASSES)}"
         )
-    return {str(k): str(v) for k, v in classes.items()}
+    return {k: str(v) for k, v in classes.items()}
 
 
 @dataclass(frozen=True)
@@ -146,15 +157,16 @@ def execute(run: Run) -> None:
     frames = load_kept_frames(frames_dir)
     segmenter = model.YoloSegmenter(
         settings.model,
-        settings.classes,
+        settings.mapping,
         settings.image_size,
         settings.confidence_threshold,
         settings.device,
+        None if settings.prompts is None else list(settings.prompts),
     )
-    check_classes(settings.classes, segmenter.class_names)
+    check_classes(settings.mapping, segmenter.class_names)
     trackers = {name: model.UltralyticsTracker(settings.tracker) for name in TARGET_CLASSES}
 
-    results = detect_and_track(frames, frames_dir, segmenter, trackers, settings.classes)
+    results = detect_and_track(frames, frames_dir, segmenter, trackers, settings.mapping)
     summary = summarize(results)
     data = {
         "settings": asdict(settings),

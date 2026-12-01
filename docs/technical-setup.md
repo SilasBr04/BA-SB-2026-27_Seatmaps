@@ -221,7 +221,9 @@ detections are then tracked over the frames in time order.
 1. **Segment:** only the model classes listed in `detection.classes` are detected and mapped to
    desk, chair or screen. Pretrained COCO start mapping: `dining table` → desk, `chair` →
    chair, `tv` → screen. Listed names the model does not have are ignored, so the same
-   setting can also hold the class names of a fine-tuned model.
+   setting can also hold the class names of a fine-tuned model. For an open-vocabulary model
+   (Ultralytics YOLOE-seg), `detection.prompts` maps text prompts (e.g. `desk`) to the target
+   classes and replaces `classes` (Proposed, being tested).
 2. **Track:** one tracker per target class (BoT-SORT, ByteTrack as alternative), so a chair
    cannot take over a desk's track. Detection and tracking are separate steps instead of
    `YOLO.track()`, because track mode drops every detection without a confirmed track (e.g. a
@@ -235,13 +237,16 @@ Output in `02_detections/`: `detections.json` (settings, summary, per kept frame
 timestamp, keyframe flag, image size and its detections with class, model class, confidence,
 track ID, box, polygons) and `debug/` (detections drawn on every frame, keyframe contact sheet,
 track timeline).
-Configurable: model weights, input size, confidence threshold, tracker, device, class mapping.
+Configurable: model weights, input size, confidence threshold, tracker, device, class mapping,
+text prompts (open-vocabulary models).
 Official weights given by name are downloaded to `models/` (not committed).
 
-**Status:** implemented and unit-tested with a fake model; not yet run on a real video. Start
-values (`yolo26s-seg.pt`, input size 640, confidence 0.25, BoT-SORT) are Proposed. Model size,
-tracker, threshold and whether the pretrained classes suffice are decided after the spike on
-the GPU workstation.
+**Status:** implemented; first run on a real office room on 1 Dec 2026. Result: the pretrained
+COCO classes find chairs and screens but only 1 of 8 desks, so **the pretrained classes do not
+suffice for desks**. Next: YOLOE-seg with text prompts (`configs/detection-yoloe.yaml`,
+Proposed); fine-tuning remains the fallback. Start values (`yolo26s-seg.pt`, input size 640,
+confidence 0.25, BoT-SORT) are Proposed. Model, tracker and threshold are decided after the
+spike on the GPU workstation.
 
 How stage 2 was developed and why: [`development/02-detection.md`](development/02-detection.md).
 
@@ -414,7 +419,7 @@ any productive use.
 | Access to the three test rooms | BeSeated / office | Required for the spike and the evaluation |
 | Update the privacy statement in the exposé (exclusion of persons instead of blurring) | supervisors | Consistency between exposé and implementation |
 | Stage 1 keyframe strategy (equal time windows, sharpest frame each); start values decided 3 Nov | self | Pending confirmation |
-| Stage 2: model size, tracker, confidence threshold, pretrained vs. fine-tuned classes | self (spike) | Start values are only Ultralytics defaults |
+| Stage 2: desk detection (COCO insufficient, 1 Dec; YOLOE text prompts vs. fine-tuning), model size, tracker, confidence threshold | self (spike) | Without desks there is no seat map; start values are only Ultralytics defaults |
 
 ## 8. Next Steps
 

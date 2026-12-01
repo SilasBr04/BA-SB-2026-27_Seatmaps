@@ -1,9 +1,10 @@
 # Recording Guide
 
-**Status:** Draft v0.2 (Proposed), 3 Nov 2026. Based on the first pilot video
+**Status:** Draft v0.3 (Proposed), 1 Dec 2026. Based on the first pilot video
 (`data/raw/pilot/test.mp4`, latest run `runs/test_2026-11-03_1653`; the video was recorded
 before this guide existed and does not follow all of it, e.g. 720p). v0.2 after a review on
-3 Nov. Rules marked *(unverified)* have no observed basis yet and are checked on the pilot
+3 Nov. v0.3 with the findings of the first office pilot video (`data/raw/pilot/room1.mp4`,
+run `runs/4.02_2026-12-01_1639`: 24.8 s, 720p, portrait). Rules marked *(unverified)* have no observed basis yet and are checked on the pilot
 video of a real office room. Settle the points under "Open" before the evaluation recordings.
 
 For the person filming one office room with a smartphone. One video = one room.
@@ -30,9 +31,13 @@ For the person filming one office room with a smartphone. One video = one room.
 
 - **Duration: at least 60 seconds.** The pipeline uses up to 40 keyframes and takes at most
   one per 1.5 s, so shorter videos give fewer keyframes (the 28 s pilot video gave 18 keyframe
-  windows, of which 17 got a keyframe).
+  windows, of which 17 got a keyframe; the 25 s office pilot video gave 16). For a room with
+  8 desks, plan on rather more than 60 s.
 - **Walk slowly and turn slowly.** Fast turns smear the image; those frames are dropped. In the
   pilot video, about a quarter of the frames were dropped, almost all of them during turns.
+  Speed also matters when the image stays sharp: the pipeline looks at 3 frames per second,
+  and in the office pilot video objects moved so far between them that the same chair or
+  screen got up to three different track IDs.
   Rule of thumb *(unverified)*: one full turn of the camera should take at least 10 seconds.
 - **Keep moving steadily.** Standing still yields near-identical frames that add no information.
 - Walk **once along the walls of the room**, camera pointing roughly towards the middle of the
@@ -41,7 +46,9 @@ For the person filming one office room with a smartphone. One video = one room.
   Desks hidden behind others: walk into the aisle between them. In the pilot video the desks
   were barely ever fully in view, and the detector found almost none of them (stage 2, 23 Nov).
 - **Every wall and corner of the room must be in view at least once**, so the room shape can
-  be derived.
+  be derived. Show walls and corners together with furniture where possible and do not hold
+  the camera close to a blank wall: in the office pilot video 4 of 16 keyframes showed only a
+  wall, a door or a calendar, and those frames contain nothing to detect.
 - Hold the phone at chest height. **Do not rotate the phone** (keep portrait or landscape for
   the whole video) and do not roll it sideways; pointing it slightly downwards is fine.
 - Start and end at the door.
@@ -69,6 +76,10 @@ For the person filming one office room with a smartphone. One video = one room.
   whether screens are detected better on or off is checked in the stage 2 spike.
 - **Exact walking path** for large rooms with several desk blocks: is walking into the aisles
   only where desks are hidden enough, or should the path always go through every aisle?
+- **Viewing height and distance:** in the office pilot video the desks were seen mostly from
+  the side at chest height, and the pretrained detector found 1 of 8 desks. Whether filming each
+  desk row from further back or from higher up helps is checked once the detector has a desk
+  class (stage 2, YOLOE test).
 - **Cluttered desks:** in the pilot video the desks were covered with many items, which may
   be one reason they were hardly detected. Clearing desks conflicts with "do not move
   anything" and with recording rooms as they are used; decide after a test with a video that

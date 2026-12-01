@@ -1,5 +1,8 @@
 """Ultralytics adapter: the only module that imports ultralytics (optional `gpu` extra).
 
+Supports closed-vocabulary models (YOLO26-seg, COCO or fine-tuned classes) and open-vocabulary
+YOLOE-seg models whose classes are set by text prompts (e.g. "desk", which COCO lacks).
+
 Detection and tracking are run as two separate steps instead of `YOLO.track()`: in track mode,
 Ultralytics drops every detection that does not belong to a confirmed track (e.g. an object seen
 in only one sampled frame). Here every detection is kept and only gets a track ID if the
@@ -64,17 +67,28 @@ class YoloSegmenter:
         image_size: int,
         confidence: float,
         device: str | None,
+        prompts: Sequence[str] | None = None,
     ) -> None:
+        """`prompts`: text prompts that replace the vocabulary of an open-vocabulary model
+        (YOLOE); its class names are then the prompts. None keeps the model's own classes."""
         ultralytics = import_ultralytics()
         path = Path(model)
         if not path.is_file():
             # official weights by name are downloaded into models/ on first use
             MODELS_DIR.mkdir(exist_ok=True)
             path = MODELS_DIR / model
-        self.model = ultralytics.YOLO(str(path))
+        self.model = ultralytics.YOLO(str(path))  # YOLOE checkpoints load as ultralytics.YOLOE
         if self.model.task != "segment":
             task = self.model.task
             raise UserError(f"detection: {model} is not a segmentation model (task {task})")
+        if prompts is not None:
+            if not isinstance(self.model, ultralytics.YOLOE):
+                raise UserError(
+                    f"detection: prompts need an open-vocabulary model (e.g. yoloe-26s-seg.pt), "
+                    f"{model} has fixed classes; set prompts to null"
+                )
+            # embeds the prompts with the MobileCLIP text encoder (downloaded on first use)
+            self.model.set_classes(list(prompts))
         names: dict[int, str] = self.model.names
         self.names = names
         self.class_ids = [i for i, name in names.items() if name in wanted]
