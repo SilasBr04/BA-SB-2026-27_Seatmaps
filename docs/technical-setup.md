@@ -224,8 +224,8 @@ frames in time order.
    chair, `tv` → screen; names the model does not have are ignored, so the same setting can
    hold the names of a fine-tuned model), or, for an open-vocabulary model (YOLOE-seg),
    `prompts` maps text prompts (e.g. `desk`) to them. Each target class comes from exactly one
-   model, so no object is detected twice. Proposed: YOLOE with `desk` for desks plus COCO for
-   chairs and screens (`configs/detection-two-models.yaml`, being tested).
+   model, so no object is detected twice. Default (Proposed, 1 Dec): YOLOE-26s with the prompt
+   `desk` for desks plus YOLO26s COCO for chairs (`chair`) and screens (`tv`).
 2. **Track:** one tracker per target class (BoT-SORT, ByteTrack as alternative), so a chair
    cannot take over a desk's track. Detection and tracking are separate steps instead of
    `YOLO.track()`, because track mode drops every detection without a confirmed track (e.g. a
@@ -247,8 +247,10 @@ Official weights given by name are downloaded to `models/` (not committed).
 COCO classes find chairs and screens but only 1 of 8 desks, so **the pretrained classes do not
 suffice for desks**. A first test with YOLOE-seg and text prompts (`configs/detection-yoloe.yaml`,
 Proposed) finds the desks; with the prompt `chair` the chairs as well as COCO, but no prompt tried finds
-the screens, which COCO `tv` finds reliably (1 Dec). Next: both models together (YOLOE for
-desks, COCO for chairs and screens); fine-tuning remains the fallback. Start values (`yolo26s-seg.pt`, input size 640,
+the screens, which COCO `tv` finds reliably (1 Dec). Both models together find all three
+classes (84 desk, 107 chair, 98 screen detections in the office pilot run), so this is the
+default now (Proposed); fine-tuning remains the fallback. Open: track fragmentation and desks
+further back being missed, both to be checked with a better recording. Start values (`s` model sizes, input size 640,
 confidence 0.25, BoT-SORT) are Proposed. Model, tracker and threshold are decided after the
 spike on the GPU workstation.
 

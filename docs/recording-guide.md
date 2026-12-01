@@ -4,7 +4,8 @@
 (`data/raw/pilot/test.mp4`, latest run `runs/test_2026-11-03_1653`; the video was recorded
 before this guide existed and does not follow all of it, e.g. 720p). v0.2 after a review on
 3 Nov. v0.3 with the findings of the first office pilot video (`data/raw/pilot/room1.mp4`,
-run `runs/4.02_2026-12-01_1639`: 24.8 s, 720p, portrait). Rules marked *(unverified)* have no observed basis yet and are checked on the pilot
+run `runs/4.02_2026-12-01_1639`: 24.8 s, 720p, portrait), and landscape proposed instead of
+portrait (1 Dec). Rules marked *(unverified)* have no observed basis yet and are checked on the pilot
 video of a real office room. Settle the points under "Open" before the evaluation recordings.
 
 For the person filming one office room with a smartphone. One video = one room.
@@ -45,12 +46,23 @@ For the person filming one office room with a smartphone. One video = one room.
 - **Every desk must be fully in view at least once**, ideally from two different directions.
   Desks hidden behind others: walk into the aisle between them. In the pilot video the desks
   were barely ever fully in view, and the detector found almost none of them (stage 2, 23 Nov).
+- **The same for every chair and screen:** each one fully in view at least once, not only cut
+  off at the image edge or hidden behind a desk. In the office pilot video (1 Dec) some chairs
+  were only ever partly in view; no detector can find an object that is never shown. It does
+  not matter in which frame: stage 2 looks at every kept frame, not only the keyframes.
 - **Every wall and corner of the room must be in view at least once**, so the room shape can
   be derived. Show walls and corners together with furniture where possible and do not hold
   the camera close to a blank wall: in the office pilot video 4 of 16 keyframes showed only a
   wall, a door or a calendar, and those frames contain nothing to detect.
-- Hold the phone at chest height. **Do not rotate the phone** (keep portrait or landscape for
-  the whole video) and do not roll it sideways; pointing it slightly downwards is fine.
+- **Hold the phone in landscape (horizontally)** *(proposed 1 Dec, to be checked with the next
+  recording)*. Office rooms are wider than high, so a landscape frame shows more desks side by
+  side, and fewer objects are cut off at the left and right edge (in the portrait office pilot
+  video some chairs were never fully in view). Stage 3 also needs it: VGGT scales every frame
+  to 518 px width and, in its default mode, cuts off the top and bottom of taller frames; a
+  portrait frame loses about 44 % of its height there, a landscape frame nothing.
+- Hold the phone at chest height. **Do not rotate the phone** during the video and do not roll
+  it sideways; pointing it slightly downwards is fine, so desks and floor stay in view (a
+  landscape frame shows less floor and ceiling than a portrait one).
 - Start and end at the door.
 
 ## After recording
@@ -66,8 +78,8 @@ For the person filming one office room with a smartphone. One video = one room.
 
 ## Open
 
-- **Portrait or landscape?** The pilot video was portrait. Landscape shows more of the room
-  width per frame, which may help detection and reconstruction. Decide after the stage 2/3 spike.
+- **Portrait or landscape?** Proposed 1 Dec: landscape (see "Recording"). Confirm with the next
+  office recording: are more objects fully in view, and are desks still detected as well?
 - **Time measurement for H1** (evaluation recordings only): recording time counts towards the
   editing time of the semi-automated path. Define when the clock starts and stops (with or
   without preparation such as lights, blinds and covering mirrors) and whether re-recordings

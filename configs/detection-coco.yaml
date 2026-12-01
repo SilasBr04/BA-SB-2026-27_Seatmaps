@@ -1,0 +1,11 @@
+# Experiment / baseline: pretrained COCO classes only (the default until 1 Dec 2026). Finds
+# chairs and screens but only 1 of 8 desks in the office pilot video
+# (docs/development/02-detection.md). Kept to reproduce that run.
+#   seatmap run data/raw/pilot/room1.mp4 --room 4.02 --config configs/detection-coco.yaml --until detection
+detection:
+  models:
+    - model: yolo26s-seg.pt
+      classes:            # COCO class name -> target class
+        dining table: desk
+        chair: chair
+        tv: screen

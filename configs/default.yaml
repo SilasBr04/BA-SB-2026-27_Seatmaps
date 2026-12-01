@@ -16,10 +16,15 @@ detection:
   # Per model: `classes` maps the model's class names (fixed-class model, e.g. COCO), or `prompts`
   # maps text prompts (open-vocabulary model, YOLOE) to the target classes. Experiment configs
   # replace the whole list. Names of official weights are downloaded to models/.
-  models:                 # proposed; pretrained COCO finds no desks (1 Dec), see configs/detection-*.yaml
-    - model: yolo26s-seg.pt   # n / s / m chosen in the spike
-      classes:
-        dining table: desk
+  # Proposed (1 Dec, docs/development/02-detection.md, decision 13): COCO has no desk class,
+  # YOLOE finds no screens, so desks come from YOLOE and chairs and screens from COCO.
+  # Model sizes (n / s / m) are chosen in the spike.
+  models:
+    - model: yoloe-26s-seg.pt   # open-vocabulary
+      prompts:                  # text prompt -> target class
+        desk: desk
+    - model: yolo26s-seg.pt     # pretrained COCO
+      classes:                  # COCO class name -> target class
         chair: chair
         tv: screen
   image_size: 640         # px, model input size, proposed (Ultralytics default)

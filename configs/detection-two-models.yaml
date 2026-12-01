@@ -1,7 +1,8 @@
 # Experiment (spike, 1 Dec 2026): two models per frame. YOLOE finds the desks that COCO lacks,
 # COCO finds the screens that YOLOE misses; chairs work with both and are taken from COCO, so
 # YOLOE is only used for what COCO lacks (docs/development/02-detection.md, decision 13).
-# Proposed, not a decided setting.
+# Proposed, not a decided setting. Since 1 Dec the same as configs/default.yaml (run
+# 4.02_2026-12-01_1708 worked); kept so the pilot run can be reproduced.
 #   seatmap run data/raw/pilot/room1.mp4 --room 4.02 --config configs/detection-two-models.yaml --until detection
 detection:
   models:

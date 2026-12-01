@@ -33,7 +33,8 @@ done, Claude can implement that stage. Decisions go into `technical-setup.md` af
 - [x] Review the recording guide (v0.2, 3 Nov)
 - [ ] Recording guide: give reasons for, or check on the office pilot video, the rules marked
       *(unverified)* (10 s per turn, 30 fps, no HDR, no wide-angle, stabilization off)
-- [ ] Recording guide: decide portrait vs. landscape and screens on/off after the stage 2/3 spike
+- [ ] Recording guide: confirm landscape (proposed 1 Dec) with the next office recording; decide
+      screens on/off after the stage 2/3 spike
 - [x] Record a pilot video of a real office room (several desks): `room1.mp4`, 1 Dec, run
       `4.02_2026-12-01_1639` (24.8 s and 720p, so not fully following the guide)
 - [ ] Record the office room again following guide v0.3 (≥ 60 s, slower, 1080p, no blank-wall
@@ -57,8 +58,8 @@ done, Claude can implement that stage. Decisions go into `technical-setup.md` af
       good as COCO, desks unchanged, screens still not found (3 detections)
 - [x] Decide: YOLOE for desks + COCO for screens/chairs (two models), or fine-tuning →
       try two models (1 Dec); implemented, `configs/detection-two-models.yaml`
-- [ ] Run `configs/detection-two-models.yaml` on the office pilot video; if good, make it the
-      default
+- [x] Run `configs/detection-two-models.yaml` on the office pilot video (84 / 107 / 98,
+      all three classes found); made it the default (Proposed)
 - [ ] Only if YOLOE is not good enough: fine-tune
 - [ ] Track fragmentation at 3 fps: slower recording enough, or more frames for stage 2?
 - [ ] If fine-tuning: choose Label Studio or CVAT, annotate pilot frames (desk, chair, screen)

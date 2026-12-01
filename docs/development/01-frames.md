@@ -184,6 +184,20 @@ Findings:
   reconstruction (walls, room shape) or only cost frames is checked in the stage 3 spike.
 - The camera moved fast: in the sampled frames the same desks appear at very different image
   positions, which fragments the stage 2 tracks (`02-detection.md`).
+- **Landscape instead of portrait** (proposed by the user, 1 Dec; recording guide): office
+  rooms are wider than high, so landscape shows more of the room per frame and cuts off fewer
+  objects at the sides; some chairs in this portrait video were never fully in view. Effects
+  on the pipeline:
+  - Stage 1: a 1080p landscape video is scaled from 1920 × 1080 to 1280 × 720; a portrait one
+    stays 1080 × 1920 (never upscaled). Landscape frames have fewer pixels, but YOLO scales
+    the long side to 640 px either way (`image_size`), so objects reach the model at the same
+    scale.
+  - Stage 3: VGGT's default preprocessing (`load_and_preprocess_images`, mode `crop`, checked
+    in the installed source) scales each frame to 518 px width and center-crops the height to
+    518 px: a portrait frame (518 × ~920) loses about 44 % of its height, a landscape frame
+    (518 × ~294) nothing. The `pad` mode keeps the whole portrait frame, but at only ~290 px
+    width.
+  - Status: Proposed; checked with the next office recording.
 
 ## Open
 

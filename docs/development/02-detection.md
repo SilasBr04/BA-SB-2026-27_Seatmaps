@@ -28,7 +28,8 @@ positions from frame to frame.
 | 1 Dec 2026 | NMS made class-aware for YOLOE too (decision 12); experiment config `configs/detection-yoloe-short.yaml` with the prompts `desk`, `chair`, `monitor` | `63954d4` |
 | 1 Dec 2026 | Run A: `configs/detection-yoloe.yaml` again with class-aware NMS (`runs/4.02_2026-12-01_1659`): all 134 detections identical to the first YOLOE run (84 desk / 43 chair / 7 screen; 9 / 6 / 0 tracks). Cause found in the Ultralytics source (8.4, `utils/nms.py`): YOLOE-26 and YOLO26 are end-to-end models, for which NMS is skipped and only the confidence threshold and class filter are applied, so `agnostic_nms` has no effect. The NMS hypothesis is rejected; the chair and screen losses come from the model / prompts. Decision 12 corrected | — |
 | 1 Dec 2026 | Run B: `configs/detection-yoloe-short.yaml`, prompts `desk`, `chair`, `monitor` (`runs/4.02_2026-12-01_1701`, details below): chairs as good as COCO, desks unchanged, screens still not found | — |
-| 1 Dec 2026 | Two models per frame (decisions 13, 14): the `detection` settings now hold a list `models`, each with `model` and either `classes` or `prompts`; the top-level `model`, `classes` and `prompts` are gone. Default unchanged (COCO only); experiment config `configs/detection-two-models.yaml` (YOLOE `desk` + COCO `chair`, `tv`); the other experiment configs converted to the new form. Unit-tested with fake models, not yet run. Runs created before this change cannot re-run stage 2 (their frozen config has no `models`) | — |
+| 1 Dec 2026 | Two models per frame (decisions 13, 14): the `detection` settings now hold a list `models`, each with `model` and either `classes` or `prompts`; the top-level `model`, `classes` and `prompts` are gone. Default unchanged (COCO only); experiment config `configs/detection-two-models.yaml` (YOLOE `desk` + COCO `chair`, `tv`); the other experiment configs converted to the new form. Unit-tested with fake models, not yet run. Runs created before this change cannot re-run stage 2 (their frozen config has no `models`) | `828a3de` |
+| 1 Dec 2026 | Two-model run (`runs/4.02_2026-12-01_1708`, details below): 84 desks / 107 chairs / 98 screens, every class exactly as from its own model alone. Made the default (`configs/default.yaml`, Proposed); the old COCO-only default kept as `configs/detection-coco.yaml` | — |
 
 ## Pilot run 4.02 (`runs/4.02_2026-12-01_1639`), office room, pretrained COCO classes
 
@@ -117,6 +118,32 @@ Findings (keyframe contact sheet checked by eye):
 - Conclusion: no single model covers all three classes here. YOLOE finds desks (COCO does not),
   COCO finds screens (YOLOE does not); chairs work with both.
 
+## Pilot run 4.02 with two models (`runs/4.02_2026-12-01_1708`)
+
+Same video and frames. `configs/detection-two-models.yaml`: `yoloe-26s-seg.pt` with the prompt
+`desk`, `yolo26s-seg.pt` (COCO) with `chair` → chair and `tv` → screen.
+
+| Class (source) | Real objects | Detections | Tracks | Untracked | Mean confidence (min–max) |
+|---|---|---|---|---|---|
+| desk (YOLOE `desk`) | 8 | 84 | 9 | 42 | 0.53 (0.25–0.79) |
+| chair (COCO `chair`) | 8 | 107 | 14 | 42 | 0.63 (0.26–0.93) |
+| screen (COCO `tv`) | 12 | 98 | 18 | 34 | 0.64 (0.25–0.91) |
+
+Findings (keyframe contact sheet checked by eye):
+
+- Every class is identical to the run of the model it comes from (desks as in YOLOE runs A/B,
+  chairs and screens as in the COCO run): the two models do not influence each other, and no
+  object is reported twice.
+- All three classes are found in every keyframe that shows them. First run in which stage 2
+  delivers usable input for all target classes.
+- Remaining issues, unchanged from the single-model runs: tracks fragment (9 / 14 / 18 tracks
+  for 8 / 8 / 12 objects; about 40 % of detections untracked) and desks further back or behind
+  other desks are often missed. Both are expected to depend on the recording (fast camera
+  motion, 25 s, 720p); to be checked with a new recording following guide v0.3.
+- Judged by the user on the overlays (1 Dec): the models detect chairs, screens and desks; the
+  weak point is the video. Some chairs are never fully in view in any frame and cannot be
+  detected. Recording guide: every chair and screen fully in view at least once.
+
 ## Decisions
 
 | # | Decision | Why | Status |
@@ -133,7 +160,7 @@ Findings (keyframe contact sheet checked by eye):
 | 10 | Try open-vocabulary segmentation (Ultralytics YOLOE-seg with text prompts) before fine-tuning | COCO has no desk class (decision 2, 1 Dec). YOLOE is part of the installed Ultralytics (8.4), so masks, boxes and `detections.json` stay the same and the change is a setting (`prompts`) instead of a new adapter; it needs no annotation, while fine-tuning needs annotated frames first. Fine-tuning stays the fallback if YOLOE is not good enough. Agreed 1 Dec | Proposed |
 | 11 | `prompts` is a separate setting, not new keys in `classes` | Experiment configs are merged key by key into the defaults, so prompt keys added to `classes` would be combined with the COCO names `dining table`, `chair`, `tv`, which would then become prompts too. With `prompts` set, it replaces `classes` completely | Implemented; since decision 13 per model entry (`classes` or `prompts`), and an experiment config replaces the whole `models` list |
 | 12 | Class-aware NMS also for YOLOE (`agnostic_nms=False`) | Ultralytics runs YOLOE with class-agnostic NMS by default, so a chair whose box overlaps a desk box enough could suppress the desk or the other way round. **Correction 1 Dec (run A):** YOLOE-26 and YOLO26 are end-to-end models and run no NMS, so the setting has no effect on them; it only matters for models with NMS (e.g. `yoloe-11*`). Kept, because it is harmless and keeps such models class-aware like the COCO models. Consequence there: two synonymous prompts (e.g. `chair` and `office chair`) could both detect the same object, so use one prompt per target class | Implemented (no effect on the 26 models) |
-| 13 | Two models per frame: YOLOE-26s with the prompt `desk` for desks, YOLO26s COCO for chairs (`chair`) and screens (`tv`) | No single model found all three classes in the office pilot run: COCO finds no desks, YOLOE finds no screens (runs A and B); both are already installed and need no annotation, unlike fine-tuning. Chairs work with both; they are taken from COCO so YOLOE is used only for what COCO lacks. Cost: a second model pass per frame. Agreed 1 Dec as the next try | Proposed (experiment config) |
+| 13 | Two models per frame: YOLOE-26s with the prompt `desk` for desks, YOLO26s COCO for chairs (`chair`) and screens (`tv`) | No single model found all three classes in the office pilot run: COCO finds no desks, YOLOE finds no screens (runs A and B); both are already installed and need no annotation, unlike fine-tuning. Chairs work with both; they are taken from COCO so YOLOE is used only for what COCO lacks. Cost: a second model pass per frame. Agreed 1 Dec as the next try; the run worked (84 / 107 / 98), so it is the default since 1 Dec | Proposed (default config) |
 | 14 | Each target class comes from exactly one model; a config mapping a class in two models is a user error | Two models detecting the same class would report every object twice, and stage 2 cannot tell which detections show the same object | Implemented |
 
 ## Adapted to the code review conventions (21 Nov)
@@ -150,9 +177,8 @@ The first draft was written before the stage 1 code reviews (`development/00-pro
 
 ## Open
 
-- Run `configs/detection-two-models.yaml` on the office pilot video and compare with the COCO
-  and YOLOE runs. If it works, make it the default; otherwise fine-tune (Label Studio or CVAT,
-  SAM 3 pre-annotation).
+- Record the office room again following guide v0.3 (≥ 60 s, slower, 1080p) and check whether
+  track fragmentation and missed far desks improve. Fine-tuning only if they do not.
 - Compute time of two models per frame (reported separately for H1).
 - Desks further back or behind other desks are often missed (YOLOE run); check whether a
   slower recording that walks into the aisles fixes this.
