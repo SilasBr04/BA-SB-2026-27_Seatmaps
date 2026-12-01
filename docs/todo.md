@@ -48,8 +48,12 @@ done, Claude can implement that stage. Decisions go into `technical-setup.md` af
       (1 Dec: 1 of 8 desks; chairs and screens found, tracks fragmented)
 - [x] Decide: are pretrained classes good enough (desk ≈ "dining table", "chair", "tv")?
       No for desks (1 Dec); chair and tv work
-- [ ] Run `configs/detection-yoloe.yaml` (YOLOE-seg, text prompts) on the office pilot video
-      and compare desks / chairs / screens with the COCO run (8 / 8 / 12 in the room)
+- [x] Run `configs/detection-yoloe.yaml` (YOLOE-seg, text prompts) on the office pilot video
+      and compare with the COCO run (8 / 8 / 12 in the room): desks found (9 tracks), chairs
+      and screens much worse than COCO
+- [ ] Re-run `configs/detection-yoloe.yaml` (now class-aware NMS) and run
+      `configs/detection-yoloe-short.yaml` (prompts `desk`, `chair`, `monitor`); then decide:
+      YOLOE alone, YOLOE for desks + COCO for chairs/screens, or fine-tuning
 - [ ] Only if YOLOE is not good enough: fine-tune
 - [ ] Track fragmentation at 3 fps: slower recording enough, or more frames for stage 2?
 - [ ] If fine-tuning: choose Label Studio or CVAT, annotate pilot frames (desk, chair, screen)
@@ -93,7 +97,8 @@ done, Claude can implement that stage. Decisions go into `technical-setup.md` af
 
 ## Evaluation — needs BeSeated
 
-- [ ] Get access to the three test rooms
+- [ ] Get access to the three test rooms (not the room of `room1.mp4`: it is a pilot room,
+      stage 2 settings are chosen on it)
 - [ ] Have a developer create the manual baseline maps as map records (SQL/JSON), as today, and
       put them into `data/reference/` (their JSON directly, or fetched via
       `GET /BeSeated/api/locations/{locationId}/floors/{floorId}/floor-distributions`)

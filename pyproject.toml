@@ -22,13 +22,17 @@ dependencies = [
 [project.optional-dependencies]
 # GPU stages (detection, reconstruction). Install PyTorch with CUDA 12.8+ first
 # (https://download.pytorch.org/whl/cu128) and VGGT from its official repository.
-# lap: needed by the Ultralytics trackers; otherwise Ultralytics installs it mid-run.
-gpu = ["ultralytics", "lap>=0.5.12"]
+# lap: needed by the Ultralytics trackers; clip: tokenizer of the YOLOE text prompts.
+# Otherwise Ultralytics installs them mid-run and asks for a restart.
+gpu = ["ultralytics", "lap>=0.5.12", "clip @ git+https://github.com/ultralytics/CLIP.git"]
 colmap = ["pycolmap"]
 dev = ["pytest", "ruff", "mypy", "pre-commit", "types-PyYAML"]
 
 [project.scripts]
 seatmap = "seatmap.cli:main"
+
+[tool.hatch.metadata]
+allow-direct-references = true  # clip is only published as a Git repository
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/seatmap"]

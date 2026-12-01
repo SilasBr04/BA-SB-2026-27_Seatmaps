@@ -107,6 +107,9 @@ class YoloSegmenter:
             conf=self.confidence,
             classes=self.class_ids,
             retina_masks=True,  # masks at frame resolution, so contours are in frame pixels
+            # per-class NMS also for YOLOE (its default is class-agnostic): a chair in front of
+            # a desk must not suppress the desk, as with the closed-vocabulary models
+            agnostic_nms=False,
             device=self.device,
             verbose=False,
         )[0]

@@ -17,6 +17,7 @@ where they were written down; "—" means the reason still has to be recorded.
 | 3 Nov 2026 | GPU workstation set up: WSL2 + Ubuntu, Python 3.11, PyTorch cu128, VGGT, pycolmap (see below) | — |
 | 21 Nov 2026 | Stage 2 implemented, not yet run on a real video ([`02-detection.md`](02-detection.md)); technical setup v0.4 | — |
 | 30 Nov 2026 | Human in the loop changed: correction file instead of the BeSeated editor, which does not exist; manual baseline written as map records by a developer; technical setup v0.5 (see below) | — |
+| 1 Dec 2026 | First office pilot video (`room1.mp4`, run name `4.02`); stage 2 settings (model, prompts, NMS) chosen on it, so this room is a pilot room and is not used for the evaluation (see "Scope and workflow") | — |
 
 ## Scope and workflow
 
@@ -30,6 +31,7 @@ where they were written down; "—" means the reason still has to be recorded.
 | Desks are the target objects; chairs and screens are detected only as context indicators (e.g. to split a desk bench into seats) | — | Decided |
 | Recording time counts towards the editing time of the semi-automated path; compute time is reported separately (H1). Since 30 Nov the path is recording + tool + correction file | — | Decided |
 | Start with a technical spike on one test video | — | Decided |
+| The office room of the first office pilot video (`data/raw/pilot/room1.mp4`, run name `4.02`, 1 Dec) is a pilot room and is not one of the evaluation rooms; the evaluation uses other rooms | Stage 2 settings (model, prompts, NMS, later the threshold) are chosen by looking at this room's results; evaluating on the same room would measure a result tuned to it. The room could have been an evaluation room, but another room can be used instead (confirmed 1 Dec) | Decided |
 
 ## Output format: from SVG to the BeSeated map format
 
@@ -110,6 +112,7 @@ The exposé still describes blurring; it has to be updated (`todo.md`).
 | GPU workstation runs Windows + WSL2 with Ubuntu | VGGT and COLMAP are much easier to install on Linux; CUDA works inside WSL2 | Decided |
 | PyTorch with CUDA 12.8 or newer | Older builds do not support the RTX 50 series | Decided |
 | Confidence threshold for detections, tuned on pilot recordings only, never on evaluation rooms | — | Decided |
+| The same applies to every other setting chosen by looking at results (model, prompts, NMS, frame and tracker settings): only pilot rooms, never evaluation rooms | Same reason as for the threshold; stage 2 is the first stage where settings are chosen by looking at detections (1 Dec) | Decided |
 | Fixed file formats per stage (JSON, JPG, `.npy`, PLY), one module and CLI command per stage, debug output per stage, frozen `config.yaml` per run | Every stage can be re-run on its own; runs are reproducible; debug images help troubleshooting and serve as thesis figures | Decided |
 
 **GPU workstation specs corrected (3 Nov):** up to v0.3 the setup listed the GPU workstation as

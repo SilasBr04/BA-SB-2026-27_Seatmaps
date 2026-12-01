@@ -76,7 +76,7 @@ compared with like; once BeSeated has an editor, non-technical persons could do 
 | Manual baseline (H1) | A developer creates the room by hand as map records (SQL/JSON in the BeSeated map format), as today | Decided |
 | Flagging uncertain results to the user | Out of scope | Decided |
 | Privacy | No anonymization stage; persons are excluded by the recording guide | Decided |
-| Uncertain detections | Confidence threshold; confidence values are kept in intermediate data for analysis. Threshold is tuned on pilot recordings, never on the evaluation rooms | Decided |
+| Uncertain detections | Confidence threshold; confidence values are kept in intermediate data for analysis. Threshold is tuned on pilot recordings, never on the evaluation rooms; the same holds for every setting chosen by looking at results (model, prompts, …). The room of the first office pilot video (`room1.mp4`, 1 Dec) is therefore a pilot room, not an evaluation room | Decided |
 | Camera motion | Primary: VGGT (camera poses + depth as an aid for the 2D top view). Fallback: COLMAP | Decided |
 | Time measurement (H1) | The semi-automated path is recording + tool + correction file + import; recording time counts towards it; compute time is logged and reported separately. For both paths the time ends when the map is pushed to production | Decided |
 | Test persons (H1) | Developers carry out both paths (like with like); non-technical persons only once BeSeated has an editor (future work) | Decided |
@@ -243,8 +243,9 @@ Official weights given by name are downloaded to `models/` (not committed).
 
 **Status:** implemented; first run on a real office room on 1 Dec 2026. Result: the pretrained
 COCO classes find chairs and screens but only 1 of 8 desks, so **the pretrained classes do not
-suffice for desks**. Next: YOLOE-seg with text prompts (`configs/detection-yoloe.yaml`,
-Proposed); fine-tuning remains the fallback. Start values (`yolo26s-seg.pt`, input size 640,
+suffice for desks**. A first test with YOLOE-seg and text prompts (`configs/detection-yoloe.yaml`,
+Proposed) finds the desks but fewer chairs and screens than COCO; prompt wording and NMS
+are being tested. Fine-tuning remains the fallback. Start values (`yolo26s-seg.pt`, input size 640,
 confidence 0.25, BoT-SORT) are Proposed. Model, tracker and threshold are decided after the
 spike on the GPU workstation.
 
